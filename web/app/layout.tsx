@@ -8,7 +8,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr">
+    // suppressHydrationWarning : le script ci-dessous peut ajouter la classe .dark avant que React ne prenne la main.
+    <html lang="fr" suppressHydrationWarning>
+      <head>
+        {/* Avant l'affichage, sinon la page clignote en clair au chargement. */}
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}` }} />
+      </head>
       <body className="min-h-screen antialiased">{children}</body>
     </html>
   );

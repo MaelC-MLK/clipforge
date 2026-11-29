@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { usesSubscription } from "@/lib/claude";
 import { db } from "@/lib/db";
 import { logout } from "../actions";
+import { ThemeToggle } from "../theme-toggle";
 import { MobileNav, SideNav } from "./nav";
 
 const Logo = ({ className = "" }: { className?: string }) => (
@@ -19,6 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* Mobile : logo en haut, onglets en bas. À partir de md : une seule colonne fixe à gauche. */}
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/70 bg-white/70 px-4 py-3 backdrop-blur-xl md:hidden">
         <Logo />
+        <ThemeToggle className="ml-auto mr-2 !px-2.5" label={false} />
         <form action={logout}>
           <button className="btn-ghost">Se déconnecter</button>
         </form>
@@ -35,9 +37,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-blue-600 text-sm font-semibold uppercase text-white">
               {user.email[0]}
             </span>
-            <span className="min-w-0 truncate text-xs text-slate-500" title={user.email}>
+            <span className="min-w-0 flex-1 truncate text-xs text-slate-500" title={user.email}>
               {user.email}
             </span>
+            <ThemeToggle className="!px-2" label={false} />
           </div>
           <form action={logout}>
             <button className="btn-ghost w-full">Se déconnecter</button>
