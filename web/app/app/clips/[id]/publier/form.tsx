@@ -21,6 +21,8 @@ export function PublishForm(props: {
   posts: { accountId: string; at: string; status: string }[];
   hours: { hours: number[]; fromStats: boolean };
   accounts: { id: string; provider: Provider; name: string }[];
+  music: string | null; // musique reconnue par la plateforme d'origine
+  review: string | null; // validation par un client
 }) {
   const [meta, setMeta] = useState(props.initialMeta);
   const [language, setLanguage] = useState(props.initialMeta?.language ?? LANGUAGES[0]);
@@ -92,6 +94,24 @@ export function PublishForm(props: {
             <span className="text-slate-500">Estimation indicative, pas une prédiction.</span>
           </p>
         )}
+        {(props.music || (meta?.risks?.length ?? 0) > 0 || props.review === "pending" || props.review === "rejected") && (
+          <div role="alert" className="space-y-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">
+            <p className="font-medium">Vérification avant publication</p>
+            <ul className="list-disc space-y-1 pl-5">
+              {props.review === "pending" && <li>Ce clip attend encore l&apos;avis de ton client (le pilote automatique ne le publiera pas avant).</li>}
+              {props.review === "rejected" && <li>Ton client a refusé ce clip.</li>}
+              {props.music && (
+                <li>
+                  La plateforme d&apos;origine signale une musique dans la vidéo : « {props.music} ». Si on l&apos;entend dans le clip, il risque
+                  un blocage pour droits d&apos;auteur : coupe-la ou coche « Garder seulement la voix » dans le montage.
+                </li>
+              )}
+              {meta?.risks?.map((r) => <li key={r}>{r}</li>)}
+            </ul>
+            <p className="text-xs opacity-80">Claude lit seulement les paroles : une musique de fond non signalée n&apos;est pas détectée.</p>
+          </div>
+        )}
+        {meta && !meta.risks && <p className="text-xs text-slate-500">Réécris les textes avec Claude pour obtenir aussi la vérification des passages à risque.</p>}
         {field("tiktok", "TikTok : légende", 4, 2200)}
         {field("instagram", "Instagram Reels : légende", 4, 2200)}
         {field("youtubeTitle", "YouTube Shorts : titre (100 caractères au plus)", 1, 100)}

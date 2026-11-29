@@ -146,8 +146,9 @@ def tiktok_call(token: str, path: str, body: dict | None = None) -> dict:
     return payload.get("data") or {}
 
 
-def tiktok(token: str, file: Path, caption: str, draft: bool):
-    """Publication directe, ou envoi en brouillon dans la boîte de réception (l'utilisateur termine dans l'appli)."""
+def tiktok(token: str, file: Path, caption: str, draft: bool, cover_ms: int | None = None):
+    """Publication directe, ou envoi en brouillon dans la boîte de réception (l'utilisateur termine dans l'appli).
+    cover_ms : instant de l'image de couverture (publication directe seulement, le brouillon la laisse choisir dans l'appli)."""
     size = file.stat().st_size
     chunk, count = tiktok_chunks(size)
     source = {"source": "FILE_UPLOAD", "video_size": size, "chunk_size": chunk, "total_chunk_count": count}
@@ -161,7 +162,7 @@ def tiktok(token: str, file: Path, caption: str, draft: bool):
         privacy = "PUBLIC_TO_EVERYONE" if "PUBLIC_TO_EVERYONE" in options else options[0]
         if privacy != "PUBLIC_TO_EVERYONE":
             note = "Publié en visibilité restreinte : TikTok n'autorise pas le mode public pour ce compte ou cette application."
-        start = tiktok_call(token, "/v2/post/publish/video/init/", {"post_info": {"title": caption[:2200], "privacy_level": privacy}, "source_info": source})
+        start = tiktok_call(token, "/v2/post/publish/video/init/", {"post_info": {"title": caption[:2200], "privacy_level": privacy, **({"video_cover_timestamp_ms": cover_ms} if cover_ms is not None else {})}, "source_info": source})
 
     with file.open("rb") as f:
         for i in range(count):
@@ -192,13 +193,13 @@ def tiktok(token: str, file: Path, caption: str, draft: bool):
     return ("draft_sent" if draft else "published"), None, "Vidéo envoyée. TikTok n'avait pas fini de la traiter : vérifie dans l'appli.", None
 
 
-def instagram(token: str, user_id: str, video_url: str, caption: str):
-    """Reel : Instagram télécharge la vidéo depuis `video_url`, puis on publie le conteneur une fois prêt."""
+def instagram(token: str, user_id: str, video_url: str, caption: str, cover_ms: int | None = None):
+    """Reel : Instagram télécharge la vidéo depuis `video_url`, puis on publie le conteneur une fois prêt. cover_ms : image de couverture."""
     if not video_url.startswith("https://") and not os.environ.get("PLATFORM_BASE_URL"):
         raise Refused("Instagram télécharge la vidéo lui-même : le site doit être joignable en https depuis Internet (APP_URL).")
     auth = {"Authorization": f"Bearer {token}"}
     container = check(requests.post(api("graph.instagram.com", f"/v27.0/{user_id}/media"), timeout=TIMEOUT, headers=auth,
-                                    data={"media_type": "REELS", "video_url": video_url, "caption": caption[:2200]}), "Instagram").json()["id"]
+                                    data={"media_type": "REELS", "video_url": video_url, "caption": caption[:2200], **({"thumb_offset": cover_ms} if cover_ms is not None else {})}), "Instagram").json()["id"]
     for _ in range(30):  # Instagram recommande une vérification par minute, 5 minutes au plus
         status = check(requests.get(api("graph.instagram.com", f"/v27.0/{container}"), timeout=TIMEOUT, headers=auth,
                                     params={"fields": "status_code,status"}), "Instagram").json()

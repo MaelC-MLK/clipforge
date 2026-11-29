@@ -54,7 +54,7 @@ function claudeCli(system: string, prompt: string, schema: object): Promise<CliA
   });
 }
 
-type RawMeta = { tiktok: PlatformText; reels: PlatformText; shorts: PlatformText; viral_score: number; viral_reason: string };
+type RawMeta = { tiktok: PlatformText; reels: PlatformText; shorts: PlatformText; viral_score: number; viral_reason: string; risks?: string[] };
 
 function tidyMeta(raw: RawMeta, language: string): ClipMeta {
   const tidy = (t: PlatformText): PlatformText => ({
@@ -69,6 +69,7 @@ function tidyMeta(raw: RawMeta, language: string): ClipMeta {
     shorts: tidy(raw.shorts),
     viralScore: Math.min(100, Math.max(0, Math.round(Number(raw.viral_score) || 0))),
     viralReason: String(raw.viral_reason).slice(0, 500),
+    risks: (Array.isArray(raw.risks) ? raw.risks : []).slice(0, 5).map((r) => String(r).slice(0, 300)).filter(Boolean),
   };
 }
 
@@ -83,7 +84,10 @@ Pour chaque plateforme :
 
 Puis évalue le potentiel du clip :
 - viral_score : de 0 à 100. C'est une estimation indicative, pas une prédiction : sois honnête et plutôt sévère.
-- viral_reason : deux phrases au plus, qui disent ce qui joue pour le clip et ce qui joue contre.`;
+- viral_reason : deux phrases au plus, qui disent ce qui joue pour le clip et ce qui joue contre.
+
+Enfin, vérifie ce qui pourrait faire retirer, limiter ou démonétiser le clip :
+- risks : une phrase par risque réel, en citant le passage concerné. Par exemple : propos haineux ou insultes visant une personne, violence, drogue, contenu sexuel, danger pour des mineurs, désinformation médicale, paroles d'une chanson connue chantées ou diffusées (droits d'auteur), marque ou sponsor non signalé. Liste vide si rien ne pose problème : ne signale pas un simple gros mot.`;
 
 const platform = {
   type: "object",
@@ -94,8 +98,15 @@ const platform = {
 
 const META_SCHEMA = {
   type: "object",
-  properties: { tiktok: platform, reels: platform, shorts: platform, viral_score: { type: "integer" }, viral_reason: { type: "string" } },
-  required: ["tiktok", "reels", "shorts", "viral_score", "viral_reason"],
+  properties: {
+    tiktok: platform,
+    reels: platform,
+    shorts: platform,
+    viral_score: { type: "integer" },
+    viral_reason: { type: "string" },
+    risks: { type: "array", items: { type: "string" } },
+  },
+  required: ["tiktok", "reels", "shorts", "viral_score", "viral_reason", "risks"],
   additionalProperties: false,
 };
 

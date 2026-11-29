@@ -43,5 +43,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // Signature JPEG : le fichier est servi tel quel en image/jpeg, puis envoyé à YouTube.
   if (data.length < 4 || data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff) return Response.json({ error: "Image illisible." }, { status: 415 });
   await writeFile(abs(`${user.id}/clips/${clip.id}/cover.jpg`), data);
+  const at = Number(req.headers.get("x-time"));
+  if (req.headers.has("x-time") && Number.isFinite(at) && at >= 0 && at <= clip.end - clip.start)
+    await db.clip.update({ where: { id: clip.id }, data: { coverAt: Math.round(at * 100) / 100 } });
   return Response.json({ ok: true });
 }

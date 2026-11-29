@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import { CROPS, DEFAULT_EDIT, type Edit, FONTS, FORMAT_SIZES, FORMATS, keyframeX, MAX_PARTS, MIN_PART_SECONDS, POSITIONS, PRESETS, splitParts, type Word } from "@/lib/edit";
+import { CROPS, DEFAULT_EDIT, type Edit, FONTS, FORMAT_SIZES, FORMATS, keyframeX, MAX_PARTS, MIN_PART_SECONDS, POSITIONS, PRESETS, splitParts, TRANSLATIONS, type Word } from "@/lib/edit";
 import type { SourceState } from "@/lib/storage";
 import { MAX_CLIP_SECONDS, MUSIC_EXT } from "@/lib/upload";
 import { HookStyleFields } from "../../hook-style";
@@ -17,6 +17,7 @@ const CROP_LABELS: Record<(typeof CROPS)[number], string> = {
   center: "Centre",
   manual: "Manuel (images clés)",
   split: "Split : facecam en haut, jeu en bas",
+  duo: "Podcast : deux visages, l'un au-dessus de l'autre",
 };
 const POSITION_LABELS: Record<(typeof POSITIONS)[number], string> = { bottom: "Bas", middle: "Milieu", top: "Haut" };
 const PRESET_LABELS: Record<(typeof PRESETS)[number], string> = { karaoke: "Karaoké (mot surligné)", big: "Gros texte, un mot à la fois" };
@@ -166,6 +167,10 @@ function Preview(props: { video: RefObject<HTMLVideoElement | null>; edit: Edit;
         const f = edit.facecam;
         cover(v, { x: f.x * whole.w, y: f.y * whole.h, w: f.w * whole.w, h: f.h * whole.h }, 0, topH);
         cover(v, whole, topH, PH - topH);
+      } else if (edit.crop === "duo") {
+        // Aperçu : moitié gauche en haut, moitié droite en bas ; le rendu suit les deux visages.
+        cover(v, whole, 0, PH / 2, 0.25);
+        cover(v, whole, PH / 2, PH / 2, 0.75);
       } else if (edit.stackSourceId) {
         const mainTop = edit.stackPosition === "bottom";
         cover(v, whole, mainTop ? 0 : topH, mainTop ? topH : PH - topH, centerX);
@@ -234,7 +239,7 @@ function Preview(props: { video: RefObject<HTMLVideoElement | null>; edit: Edit;
   return (
     <div>
       <canvas ref={canvas} width={PW} height={PH} className="mx-auto w-full max-w-[270px] rounded bg-black" aria-label={`Aperçu du clip au format ${edit.format}`} />
-      {edit.stackSourceId && edit.crop !== "split" && (
+      {edit.stackSourceId && edit.crop !== "split" && edit.crop !== "duo" && (
         <video ref={second} src={`/api/sources/${edit.stackSourceId}/video`} muted loop autoPlay playsInline className="hidden" />
       )}
       <p className="mt-2 text-center text-xs text-slate-500">
@@ -524,7 +529,14 @@ export function Editor({
             </div>
           )}
 
-          {edit.crop !== "split" && (
+          {edit.crop === "duo" && (
+            <p className="text-xs text-slate-500">
+              Le rendu repère les deux plus grands visages : celui de gauche en haut, celui de droite en bas. Pour deux personnes filmées
+              côte à côte dans le même plan.
+            </p>
+          )}
+
+          {edit.crop !== "split" && edit.crop !== "duo" && (
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="label" htmlFor="stack">
@@ -616,7 +628,7 @@ export function Editor({
 
         <Section title="Son">
           <Check label="Voix de synthèse (redit le texte et remplace tout le son d'origine)" checked={edit.voice} onChange={(v) => set("voice", v)} />
-          <Check label="Couper les silences" checked={edit.cutSilences} onChange={(v) => set("cutSilences", v)} />
+          <Check label="Couper les silences et les hésitations (« euh », « hum »)" checked={edit.cutSilences} onChange={(v) => set("cutSilences", v)} />
           <Check label="Normaliser le volume (niveau standard des réseaux)" checked={edit.loudnorm} onChange={(v) => set("loudnorm", v)} />
           <Check label="Garder seulement la voix : retire la musique et les sons du jeu (rendu plus long)" checked={edit.voiceOnly} onChange={(v) => set("voiceOnly", v)} />
           <Check label="Réduire le bruit de fond (souffle, ventilateur)" checked={edit.denoise} onChange={(v) => set("denoise", v)} />
@@ -716,7 +728,27 @@ export function Editor({
               <Slider id="hh" label="Hauteur" min={0.02} max={1} step={0.01} value={edit.hide.h} onChange={(h) => set("hide", { ...edit.hide, h, y: Math.min(edit.hide.y, 1 - h) })} />
             </div>
           )}
-          <Check label="Zoom sur les pics sonores (cris, rires)" checked={edit.zoomPunch} onChange={(v) => set("zoomPunch", v)} />
+          <Check label="Zoom sur les pics sonores (cris, rires) et sur les emojis" checked={edit.zoomPunch} onChange={(v) => set("zoomPunch", v)} />
+          <Check label="Emoji sur les mots forts (argent, peur, rire, victoire…)" checked={edit.emojis} onChange={(v) => set("emojis", v)} />
+          <div>
+            <label className="label" htmlFor="outro">
+              Message de fin (2,5 dernières secondes)
+            </label>
+            <input id="outro" value={edit.outro} onChange={(e) => set("outro", e.target.value)} maxLength={60} placeholder="Suis-moi pour la suite" className="input" />
+          </div>
+          <div>
+            <label className="label" htmlFor="translate">
+              Traduire les sous-titres
+            </label>
+            <select id="translate" value={edit.translate} onChange={(e) => set("translate", e.target.value as Edit["translate"])} className="input">
+              {Object.entries(TRANSLATIONS).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-slate-500">Sous-titres, accroche et message de fin traduits par Claude au rendu (compté dans ton budget).</p>
+          </div>
         </Section>
 
         <Section title="Templates">

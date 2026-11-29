@@ -1,4 +1,4 @@
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { isOwner, requireUser } from "@/lib/auth";
 import { usesSubscription } from "@/lib/claude";
 import { db } from "@/lib/db";
@@ -6,6 +6,7 @@ import { abs, quotaBytes, usedBytes, YOUTUBE_COOKIES } from "@/lib/storage";
 import { KeyGuide } from "../../key-guide";
 import { mailConfigured } from "@/lib/mail";
 import { AccountForm, DigestToggle, KeyForm, PasswordForm, YoutubeCookiesForm } from "./forms";
+import { PushToggle } from "./push";
 
 function Meter({ label, value, max, unit }: { label: string; value: number; max: number; unit: string }) {
   const percent = max > 0 ? Math.min(100, (value / max) * 100) : 0;
@@ -105,6 +106,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <section className="card space-y-2">
         <h2 className="text-lg font-semibold">Notifications</h2>
         <DigestToggle on={user.weeklyDigest} mail={mailConfigured()} />
+        {/* Clé publique VAPID créée par le worker (vapid_keys() dans worker/worker.py). */}
+        <PushToggle vapidKey={(await readFile(abs("_admin/vapid-public.txt"), "utf8").catch(() => "")).trim() || null} />
       </section>
 
       {owner && (

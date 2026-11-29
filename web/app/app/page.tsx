@@ -31,7 +31,7 @@ const PATHS = [
 export default async function HomePage() {
   const user = await requireUser();
   const [ready, working, failed, next, accounts] = await Promise.all([
-    db.clip.count({ where: { userId: user.id, status: "rendered", publications: { none: {} } } }),
+    db.clip.count({ where: { userId: user.id, status: "rendered", publications: { none: {} }, OR: [{ review: null }, { review: "approved" }] } }),
     Promise.all([
       db.source.count({ where: { userId: user.id, status: { in: ["downloading", "analyzing"] } } }),
       db.clip.count({ where: { userId: user.id, status: "rendering" } }),
@@ -70,7 +70,7 @@ export default async function HomePage() {
             : `Réserve vide dans ${daysLeft} jour${daysLeft > 1 ? "s" : ""} au rythme du pilote automatique`,
       tone: "text-amber-600",
     },
-    candidates > 0 && { href: "/app/sources", text: `${candidates} moment${candidates > 1 ? "s" : ""} proposé${candidates > 1 ? "s" : ""} à valider ou rejeter`, tone: "text-violet-600" },
+    candidates > 0 && { href: "/app/valider", text: `${candidates} moment${candidates > 1 ? "s" : ""} proposé${candidates > 1 ? "s" : ""} à valider ou rejeter`, tone: "text-violet-600" },
     working > 0 && { href: "/app/videos", text: `${working} import${working > 1 ? "s" : ""} ou rendu${working > 1 ? "s" : ""} en cours`, tone: "text-violet-600" },
     ready > 0 && { href: "/app/videos", text: `${ready} vidéo${ready > 1 ? "s" : ""} prête${ready > 1 ? "s" : ""}, jamais publiée${ready > 1 ? "s" : ""}`, tone: "text-emerald-600" },
     accounts === 0 && { href: "/app/reseaux", text: "Aucun réseau connecté : connecte YouTube, TikTok, Instagram ou X", tone: "text-amber-600" },

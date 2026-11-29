@@ -14,6 +14,7 @@ export type ClipMeta = {
   shorts: PlatformText;
   viralScore: number; // 0 à 100, indicatif
   viralReason: string;
+  risks?: string[]; // passages qui pourraient faire retirer ou limiter le clip (absent des textes générés avant novembre 2026)
 };
 
 export const PROVIDER_DOTS: Record<Provider, string> = { youtube: "bg-red-500", tiktok: "bg-cyan-400", instagram: "bg-pink-500", x: "bg-zinc-100" };

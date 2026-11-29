@@ -11,6 +11,7 @@ const ICONS = {
   cut: "M6 9a3 3 0 100-6 3 3 0 000 6zM6 21a3 3 0 100-6 3 3 0 000 6zM20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12",
   reco: "M12 3c.5 3.5 5 5.5 5 10.5a5 5 0 01-10 0c0-2.5 1.5-4 2.5-5 .5 1.5 1.5 2.5 2.5 2.5 0-3-.5-5.5 0-8z",
   videos: "M4 5h16v14H4zM10 9.5v5l4.5-2.5z",
+  swipe: "M7 4h10v16H7zM3 9l-2 3 2 3M21 9l2 3-2 3M10 12l1.5 1.5L14 11",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   networks: "M8.5 10.5l7-4M8.5 13.5l7 4M6 15a3 3 0 100-6 3 3 0 000 6zM18 8a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6z",
   stats: "M4 20V10M10 20V4M16 20v-7M22 20H2",
@@ -33,7 +34,10 @@ const SECTIONS: { title: string; items: Item[] }[] = [
   },
   {
     title: "Mes vidéos",
-    items: [{ href: "/app/videos", label: "Vidéos prêtes", hint: "Tout ce qui peut être publié", icon: ICONS.videos, also: ["/app/clips"] }],
+    items: [
+      { href: "/app/valider", label: "Valider", hint: "Les moments proposés, un par un", icon: ICONS.swipe },
+      { href: "/app/videos", label: "Vidéos prêtes", hint: "Tout ce qui peut être publié", icon: ICONS.videos, also: ["/app/clips"] },
+    ],
   },
   {
     title: "Publier",

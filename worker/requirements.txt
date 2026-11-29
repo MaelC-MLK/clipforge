@@ -9,3 +9,4 @@ demucs  # voix isolée ; torch est installé à part, version processeur (voir D
 scenedetect  # changements de plan, pour le suivi du visage
 requests
 tzdata  # fuseau Europe/Paris du pilote automatique (image slim sans base des fuseaux)
+pywebpush  # notifications push (clés VAPID créées par le worker dans DATA/_admin)

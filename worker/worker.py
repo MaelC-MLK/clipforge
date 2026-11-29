@@ -1,5 +1,6 @@
 """Worker Hooklip : prend les jobs dans la table "Job" de Postgres et les exécute un par un."""
 
+import base64
 import json
 import math
 import os
@@ -28,8 +29,8 @@ from crypto import decrypt, encrypt
 from emails import render_email
 from detect import (BUCKET, bucket_mean, build_candidates, clean_moments, cli_answer, combine, cost_usd, format_slice,
                     normalize, slices, spread)
-from render import (build_ass, build_srt, keep_intervals, loud_peaks, out_size, remap_words, render_cmd, smooth,
-                    speech_segments, thumb_cmd, voice_cmd)
+from render import (build_ass, build_srt, drop_spans, emoji_moments, group_lines, is_filler, keep_intervals, loud_peaks, out_size,
+                    remap_time, remap_words, render_cmd, smooth, speech_segments, spread_translation, thumb_cmd, voice_cmd)
 
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
 MAX_HOURS = float(os.environ.get("MAX_SOURCE_HOURS", "8"))
@@ -122,6 +123,14 @@ def download_error(message: str, has_cookies: bool) -> Exception:
     return RuntimeError(f"Téléchargement impossible. Vérifie le lien. Détail : {message}")
 
 
+def source_music(info: dict) -> str | None:
+    """Musique que la plateforme a reconnue dans la vidéo (YouTube : « Musique de cette vidéo »), « Artiste – Titre »."""
+    track, artist = (info.get("track") or "").strip(), (info.get("artist") or ", ".join(info.get("artists") or [])).strip()
+    if not track:
+        return None
+    return (f"{artist} – {track}" if artist else track)[:200]
+
+
 def check_duration(seconds: float):
     if seconds > MAX_HOURS * 3600:
         raise Fatal(f"Vidéo trop longue : {seconds / 3600:.1f} h (maximum {MAX_HOURS:g} h).")
@@ -201,7 +210,8 @@ def ingest(conn, job):
             with yt_dlp.YoutubeDL(options) as ydl:
                 info = ydl.extract_info(src["url"], download=False)
                 check_duration(info.get("duration") or 0)
-                conn.execute('UPDATE "Source" SET title = %s WHERE id = %s', [(info.get("title") or src["url"])[:200], src["id"]])
+                conn.execute('UPDATE "Source" SET title = %s, music = %s WHERE id = %s',
+                             [(info.get("title") or src["url"])[:200], source_music(info), src["id"]])
                 ydl.download([src["url"]])
         except yt_dlp.utils.DownloadError as e:
             raise download_error(str(e), cookies is not None)
@@ -231,6 +241,11 @@ def ingest(conn, job):
     )
     if updated.rowcount == 0:  # source supprimée pendant le traitement
         shutil.rmtree(folder, ignore_errors=True)
+    elif job["payload"].get("watchId"):  # vidéo d'une chaîne suivie : analyse dans la foulée
+        user = conn.execute('SELECT * FROM "User" WHERE id = %s', [src["userId"]]).fetchone()
+        conn.execute('INSERT INTO "Job" (id, "userId", "sourceId", type, payload) VALUES (%s, %s, %s, %s, %s)',
+                     [uuid.uuid4().hex, src["userId"], src["id"], "analyze",
+                      Jsonb({"sourceId": src["id"], "claude": uses_subscription(user) or bool(user["keyEncrypted"]), "watchId": job["payload"]["watchId"]})])
 
 
 _whisper = None
@@ -356,8 +371,11 @@ def scene_cuts(video: Path, start: float, duration: float) -> list[float]:
     return [round(s.get_seconds() - start, 2) for s, _ in scenes[1:]]
 
 
-def track_face(video: Path, start: float, duration: float, on_progress, cuts: list[float] = ()) -> list[tuple[float, float | None]]:
-    """Centre horizontal du plus grand visage (0 à 1) : une mesure par seconde, plus une juste après chaque changement de plan."""
+def track_face(video: Path, start: float, duration: float, on_progress, cuts: list[float] = (), two: bool = False) -> list:
+    """Centre horizontal du plus grand visage (0 à 1) : une mesure par seconde, plus une juste après chaque changement de plan.
+
+    two : mode duo, renvoie (centre de gauche, centre de droite) des deux plus grands visages, ou None s'il y en a moins de deux.
+    """
     import cv2
 
     # YuNet (OpenCV) : trouve aussi les petits visages et ceux de trois quarts, comme une facecam dans un coin.
@@ -379,13 +397,114 @@ def track_face(video: Path, start: float, duration: float, on_progress, cuts: li
                 faces = [] if faces is None else [f[:4] for f in faces]
             else:
                 faces = haar.detectMultiScale(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), 1.1, 5, minSize=(40, 40))
-            if len(faces):
+            if two and len(faces) >= 2:
+                biggest = sorted(faces, key=lambda f: -f[2] * f[3])[:2]
+                center = tuple(sorted(float(f[0] + f[2] / 2) / width for f in biggest))
+            elif len(faces) and not two:
                 x, _, w, _ = max(faces, key=lambda f: f[2] * f[3])
                 center = float(x + w / 2) / width
         points.append((t, center))
         on_progress(t / max(duration, 1))
     capture.release()
     return points
+
+
+EMOJI_DIR = Path(os.environ.get("EMOJI_DIR", "/opt/emoji"))
+
+
+def pick_cover(video: Path, duration: float) -> float:
+    """Instant de la couverture : l'image la plus nette avec un visage bien visible, parmi 8 prises entre 10 % et 90 % du clip."""
+    fallback = round(duration / 3, 2)
+    try:
+        import cv2
+
+        yunet = cv2.FaceDetectorYN.create(str(YUNET), "", (320, 320), 0.6) if YUNET.is_file() else None
+        capture = cv2.VideoCapture(str(video))
+        best, best_t = -1.0, fallback
+        for i in range(8):
+            t = duration * (0.1 + 0.8 * i / 7)
+            capture.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
+            ok, frame = capture.read()
+            if not ok:
+                continue
+            small = cv2.resize(frame, (360, max(1, round(360 * frame.shape[0] / frame.shape[1]))))
+            sharp = cv2.Laplacian(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var()
+            face = 0.0
+            if yunet:
+                yunet.setInputSize((small.shape[1], small.shape[0]))
+                _, faces = yunet.detect(small)
+                if faces is not None and len(faces):
+                    face = max(float(f[2] * f[3]) for f in faces) / (small.shape[0] * small.shape[1])
+            score = min(sharp / 300, 1) + 2 * min(face / 0.05, 1)  # un visage compte plus que la netteté
+            if score > best:
+                best, best_t = score, round(t, 2)
+        capture.release()
+        return best_t
+    except Exception:  # la couverture est un plus : jamais une raison d'échouer
+        traceback.print_exc()
+        return fallback
+
+
+LANGUAGE_NAMES = {"en": "anglais", "es": "espagnol", "de": "allemand", "it": "italien", "pt": "portugais", "fr": "français"}
+TRANSLATE_SCHEMA = {
+    "type": "object", "properties": {"lines": {"type": "array", "items": {"type": "string"}}},
+    "required": ["lines"], "additionalProperties": False,
+}
+
+
+def ask_claude(conn, user: dict, system: str, prompt: str, schema: dict) -> dict:
+    """Un appel à Claude pendant un rendu : abonnement du propriétaire ou clé de l'utilisateur (budget vérifié). Compté dans Usage."""
+    import anthropic
+
+    if uses_subscription(user):
+        data, tokens_in, tokens_out = claude_cli(system, prompt, schema)
+        conn.execute('INSERT INTO "Usage" (id, "userId", model, "inputTokens", "outputTokens", "costUsd") VALUES (%s, %s, %s, %s, %s, 0)',
+                     [uuid.uuid4().hex, user["id"], CLAUDE_MODEL, tokens_in, tokens_out])
+        if data is None:
+            raise Fatal("Claude n'a pas pu répondre. Relance le rendu.")
+        return data
+    if not user["keyEncrypted"]:
+        raise Fatal("Aucune clé API Claude sur ce compte. Ajoute-la dans Compte, puis relance le rendu.")
+    spent = conn.execute(
+        f'SELECT COALESCE(SUM("costUsd"), 0) AS total FROM "Usage" WHERE "userId" = %s AND "createdAt" >= date_trunc(\'month\', {NOW})', [user["id"]],
+    ).fetchone()["total"]
+    if spent >= user["monthlyBudgetUsd"]:
+        raise Fatal("Budget Claude mensuel atteint. Augmente-le dans Compte, puis relance le rendu.")
+    client = anthropic.Anthropic(api_key=decrypt(user["keyEncrypted"], os.environ["MASTER_KEY"]))
+    try:
+        response = client.beta.messages.create(
+            model=CLAUDE_MODEL, max_tokens=8000, betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+            system=system, messages=[{"role": "user", "content": prompt}],
+            output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
+        )
+    except anthropic.AuthenticationError:
+        raise Fatal("Clé Claude refusée par Anthropic. Remplace-la dans Compte.")
+    except (anthropic.PermissionDeniedError, anthropic.BadRequestError) as e:
+        raise Fatal(f"Requête refusée par Anthropic : {e.message}")
+    except (anthropic.RateLimitError, anthropic.APIConnectionError, anthropic.APIStatusError) as e:
+        raise RuntimeError(f"Anthropic est injoignable ou limite le débit ({type(e).__name__}). Nouvelle tentative plus tard.")
+    usage = response.usage
+    tokens_in = usage.input_tokens + (usage.cache_creation_input_tokens or 0) + (usage.cache_read_input_tokens or 0)
+    conn.execute('INSERT INTO "Usage" (id, "userId", model, "inputTokens", "outputTokens", "costUsd") VALUES (%s, %s, %s, %s, %s, %s)',
+                 [uuid.uuid4().hex, user["id"], response.model, tokens_in, usage.output_tokens, cost_usd(response.model, tokens_in, usage.output_tokens)])
+    text = next((b.text for b in response.content if b.type == "text"), "")
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        raise RuntimeError("Réponse de Claude illisible. Nouvelle tentative plus tard.")
+
+
+def translate_texts(conn, user: dict, words: list[dict], hook: str, outro: str, target: str) -> tuple[list[dict], str, str]:
+    """Sous-titres, accroche et message de fin traduits par Claude. Chaque phrase garde le temps de la phrase d'origine."""
+    segments = group_lines(words, max_chars=70)
+    texts = [" ".join(w["w"] for w in seg) for seg in segments] + [hook, outro]
+    system = (f"Tu traduis les sous-titres d'une vidéo courte en {LANGUAGE_NAMES[target]}. Garde le ton oral, l'argot et l'énergie, "
+              "pas une traduction littérale. Une ligne traduite par ligne reçue, dans le même ordre, même nombre de lignes. "
+              "Une ligne vide reste vide.")
+    lines = ask_claude(conn, user, system, json.dumps(texts, ensure_ascii=False), TRANSLATE_SCHEMA).get("lines") or []
+    if len(lines) != len(texts):
+        raise RuntimeError("Traduction incomplète. Nouvelle tentative plus tard.")
+    return spread_translation(segments, lines[:-2]), lines[-2], lines[-1]
 
 
 def render(conn, job):
@@ -416,7 +535,7 @@ def render(conn, job):
     # Mots : ceux corrigés par l'utilisateur, sinon une transcription si un réglage en a besoin.
     custom = bool(edit.get("customWords")) and clip["words"] is not None
     words, language, zooms = (clip["words"], clip["language"] or "fr", []) if custom else ([], "fr", [])
-    need_words = not custom and (edit.get("subtitles") or edit.get("voice") or edit.get("cutSilences"))
+    need_words = not custom and (edit.get("subtitles") or edit.get("voice") or edit.get("cutSilences") or edit.get("emojis"))
     if need_words or edit.get("zoomPunch"):
         audio = folder / "audio.wav"
         cut = ["-i", str(voice_only)] if voice_only else ["-ss", f"{start:.3f}", "-t", f"{duration:.3f}", "-i", str(source)]
@@ -443,8 +562,19 @@ def render(conn, job):
     except (ValueError, IndexError, ZeroDivisionError):
         raise Fatal("Cette source n'a pas de piste vidéo.")
 
-    points = [(0.0, 0.5)]
-    if edit.get("crop") == "face":
+    points, points2 = [(0.0, 0.5)], None
+    if edit.get("crop") == "duo":
+        proxy = DATA / clip["proxyPath"]
+        try:
+            cuts = scene_cuts(proxy, start, duration)
+        except Exception:
+            traceback.print_exc()
+            cuts = []
+        pairs = track_face(proxy, start, duration, lambda f: progress(40 + f * 15), cuts, two=True)
+        # Jamais deux visages à la fois : chaque moitié garde un côté de l'image.
+        points = smooth([(t, c[0] if c else None) for t, c in pairs], cuts=cuts) if any(c for _, c in pairs) else [(0.0, 0.25)]
+        points2 = smooth([(t, c[1] if c else None) for t, c in pairs], cuts=cuts) if any(c for _, c in pairs) else [(0.0, 0.75)]
+    elif edit.get("crop") == "face":
         proxy = DATA / clip["proxyPath"]
         try:
             cuts = scene_cuts(proxy, start, duration)
@@ -457,23 +587,44 @@ def render(conn, job):
     progress(55)
 
     # Sans parole détectée, rien à couper et rien à dire : le son d'origine reste.
-    keep = keep_intervals(words, duration) if edit.get("cutSilences") and words else None
+    # Coupe des silences : les hésitations (« euh », « hum ») partent aussi, du son comme des sous-titres.
+    spoken = words
+    keep = None
+    if edit.get("cutSilences") and words:
+        spoken = [w for w in words if not is_filler(w)] or words
+        keep = drop_spans(keep_intervals(spoken, duration), [(w["start"], w["end"]) for w in words if is_filler(w)]) or None
     out_duration = sum(b - a for a, b in keep) if keep else duration
-    timed = remap_words(words, keep) if keep else words
+    timed = remap_words(spoken, keep) if keep else spoken
+    hook, watermark, outro = edit.get("hook") or "", edit.get("watermark") or "", edit.get("outro") or ""
+
+    # Emojis sur les mots forts, avec un zoom au même instant si les zooms sont activés.
+    emojis = []
+    if edit.get("emojis") and spoken:
+        moments = [(a, b, EMOJI_DIR / f"{code}.png") for a, b, code in emoji_moments(spoken, max(1, int(duration // 6)))]
+        moments = [m for m in moments if m[2].is_file()]
+        if edit.get("zoomPunch"):
+            zooms = sorted({*zooms, *(a for a, _, _ in moments)})
+        emojis = [(round(remap_time(a, keep), 3) if keep else a, round(remap_time(b, keep), 3) if keep else b, str(png)) for a, b, png in moments]
+
+    target, voice_language = edit.get("translate") or "", language
+    if target in LANGUAGE_NAMES and target != language and timed:
+        user = conn.execute('SELECT * FROM "User" WHERE id = %s', [clip["userId"]]).fetchone()
+        timed, hook, outro = translate_texts(conn, user, timed, hook, outro, target)
+        voice_language = target  # la voix de synthèse lit la traduction
+
     subtitles = bool(words) and bool(edit.get("subtitles"))
-    hook, watermark = edit.get("hook") or "", edit.get("watermark") or ""
-    has_ass = subtitles or bool(hook.strip()) or bool(watermark.strip())
+    has_ass = subtitles or bool(hook.strip()) or bool(watermark.strip()) or bool(outro.strip())
     if has_ass:
         (folder / "subs.ass").write_text(
             build_ass(timed if subtitles else [], edit.get("subStyle"), hook, watermark, out_duration,
-                      hook_full=bool(edit.get("hookFull")), hook_style=edit.get("hookStyle"), size=out_size(edit)), encoding="utf-8")
+                      hook_full=bool(edit.get("hookFull")), hook_style=edit.get("hookStyle"), size=out_size(edit), outro=outro), encoding="utf-8")
     if subtitles:
         (folder / "clip.srt").write_text(build_srt(timed), encoding="utf-8")
 
-    voice = voice_track(timed, language, out_duration, folder) if edit.get("voice") and words else None
+    voice = voice_track(timed, voice_language, out_duration, folder) if edit.get("voice") and words else None
     music = DATA / clip["userId"] / "music" / Path(edit.get("music") or "-").name
     stack, stack_start = None, 0.0
-    if edit.get("stackSourceId") and edit.get("crop") != "split":
+    if edit.get("stackSourceId") and edit.get("crop") not in ("split", "duo"):
         row = conn.execute('SELECT "filePath", duration FROM "Source" WHERE id = %s AND "userId" = %s AND status = %s',
                            [edit["stackSourceId"], clip["userId"], "ready"]).fetchone()
         if row is None:
@@ -490,17 +641,18 @@ def render(conn, job):
     cmd = render_cmd(source, output, start, duration, (w, h), fps, edit, points,
                      ass="subs.ass" if has_ass else None, keep=keep, zooms=zooms, voice=voice,
                      music=str(music) if music.is_file() else None, stack=stack, stack_start=stack_start,
-                     source_audio=has_audio, audio=voice_only.name if voice_only else None)
+                     source_audio=has_audio, audio=voice_only.name if voice_only else None, points2=points2, emojis=emojis)
     # cwd = dossier du clip : le filtre `ass` reçoit un simple nom de fichier, sans caractères à échapper.
     run_ffmpeg(cmd, out_duration, progress, 55, 100, cwd=folder)
     (folder / "voice.wav").unlink(missing_ok=True)
     (folder / "voice_only.wav").unlink(missing_ok=True)
-    subprocess.run(thumb_cmd("clip.mp4", "thumb.jpg", out_duration / 3), cwd=folder, capture_output=True)
+    cover_at = pick_cover(output, out_duration)
+    subprocess.run(thumb_cmd("clip.mp4", "thumb.jpg", cover_at), cwd=folder, capture_output=True)
 
     updated = conn.execute(
-        'UPDATE "Clip" SET status = %s, words = %s, language = %s, "outputPath" = %s, "srtPath" = %s, "sizeBytes" = %s, error = NULL WHERE id = %s',
+        'UPDATE "Clip" SET status = %s, words = %s, language = %s, "outputPath" = %s, "srtPath" = %s, "sizeBytes" = %s, "coverAt" = %s, error = NULL WHERE id = %s',
         ["rendered", Jsonb(words), language, output.relative_to(DATA).as_posix(),
-         (folder / "clip.srt").relative_to(DATA).as_posix() if subtitles else None, output.stat().st_size, clip["id"]],
+         (folder / "clip.srt").relative_to(DATA).as_posix() if subtitles else None, output.stat().st_size, cover_at, clip["id"]],
     )
     if updated.rowcount == 0:  # clip supprimé pendant le rendu
         shutil.rmtree(folder, ignore_errors=True)
@@ -792,6 +944,20 @@ def analyze(conn, job):
             'INSERT INTO "Candidate" (id, "userId", "sourceId", start, "end", score, title, reason, origin) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)',
             [uuid.uuid4().hex, src["userId"], src["id"], c["start"], c["end"], c["score"], c["title"], c["reason"], c["origin"]],
         )
+    watched = job["payload"].get("watchId") and conn.execute('SELECT * FROM "Watch" WHERE id = %s', [job["payload"]["watchId"]]).fetchone()
+    if watched:  # chaîne suivie : les meilleurs moments deviennent des clips, que le pilote automatique publiera
+        best = sorted(candidates, key=lambda c: -c["score"])[:watched["clips"]]
+        for c in best:
+            clip_id = uuid.uuid4().hex
+            conn.execute('INSERT INTO "Clip" (id, "userId", "sourceId", title, start, "end", edit, score) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)',
+                         [clip_id, src["userId"], src["id"], c["title"][:150], c["start"], min(c["end"], c["start"] + MAX_CLIP_SECONDS),
+                          Jsonb(watched["edit"]), c["score"]])
+            conn.execute('INSERT INTO "Job" (id, "userId", "clipId", type, payload) VALUES (%s, %s, %s, %s, %s)',
+                         [uuid.uuid4().hex, src["userId"], clip_id, "render", Jsonb({"clipId": clip_id})])
+        if best:
+            push(conn, src["userId"], f"{watched['name']} : nouvelle vidéo", f"{len(best)} clips en préparation : {src['title'][:80]}", "/app/videos")
+    elif candidates:
+        push(conn, src["userId"], "Moments à valider", f"{len(candidates)} moments trouvés dans {src['title'][:80]}", "/app/valider")
 
 
 def account_token(conn, account: dict) -> str:
@@ -817,7 +983,7 @@ def account_token(conn, account: dict) -> str:
 def publish(conn, job):
     """Publie un clip sur un compte de réseau social, à l'heure prévue (le job attend dans la file jusque-là)."""
     pub = conn.execute(
-        'SELECT p.*, c."outputPath", a.provider, a."externalId" AS "accountExternalId", a."accessToken", a."refreshToken", a."expiresAt" '
+        'SELECT p.*, c."outputPath", c."coverAt", a.provider, a."externalId" AS "accountExternalId", a."accessToken", a."refreshToken", a."expiresAt" '
         'FROM "Publication" p JOIN "Clip" c ON c.id = p."clipId" JOIN "Account" a ON a.id = p."accountId" WHERE p.id = %s',
         [job["payload"]["publicationId"]],
     ).fetchone()
@@ -830,16 +996,17 @@ def publish(conn, job):
     token = account_token(conn, pub)
 
     file = DATA / pub["outputPath"]
+    cover_ms = round(pub["coverAt"] * 1000) if pub["coverAt"] is not None else None
     if pub["provider"] == "youtube":
         result = networks.youtube(token, file, pub["title"], pub["description"], cover=DATA / pub["userId"] / "clips" / pub["clipId"] / "cover.jpg",
                                   kids=bool(pub["madeForKids"]))
     elif pub["provider"] == "tiktok":
-        result = networks.tiktok(token, file, pub["description"], draft=bool(pub["tiktokSound"].strip()))
+        result = networks.tiktok(token, file, pub["description"], draft=bool(pub["tiktokSound"].strip()), cover_ms=cover_ms)
     elif pub["provider"] == "x":
         result = networks.x(token, file, pub["description"])
     else:
         url = f'{os.environ.get("APP_URL", "http://localhost:3000").rstrip("/")}/api/public/{pub["id"]}/{networks.public_token(pub["id"])}'
-        result = networks.instagram(token, pub["accountExternalId"], url, pub["description"])
+        result = networks.instagram(token, pub["accountExternalId"], url, pub["description"], cover_ms)
     status, link, note, external = result
     conn.execute('UPDATE "Publication" SET status = %s, "postUrl" = %s, note = %s, "externalId" = %s, error = NULL WHERE id = %s',
                  [status, link, note, external, pub["id"]])
@@ -976,6 +1143,7 @@ def autopilot(conn):
                 continue
             clip = conn.execute(
                 'SELECT id, title, meta FROM "Clip" c WHERE "userId" = %s AND status = %s '
+                "AND (review IS NULL OR review = 'approved') "  # clip soumis à un client : seulement une fois approuvé
                 'AND NOT EXISTS (SELECT 1 FROM "Publication" p WHERE p."clipId" = c.id) '
                 """ORDER BY COALESCE(score, -1) DESC, "createdAt" LIMIT 1""",
                 [pilot["userId"], "rendered"],
@@ -1174,6 +1342,127 @@ def recommend(conn):
     conn.execute(f'DELETE FROM "Recommendation" WHERE status <> \'imported\' AND "fetchedAt" < {NOW} - interval \'7 days\'')
 
 
+# --- Chaînes suivies ---
+
+WATCH_EVERY = "1 hour"
+WATCH_IMPORTS = 2  # vidéos importées au plus par relevé : une chaîne qui publie en rafale ne vide pas le quota d'un coup
+MAX_CLIP_SECONDS = 180  # même limite que web/lib/upload.ts
+
+
+def channel_videos(url: str) -> list[dict]:
+    """Dernières vidéos d'une chaîne (liste à plat, sans téléchargement) : id, url, titre, en direct ou non."""
+    options = {"extract_flat": "in_playlist", "playlistend": 10, "quiet": True, "no_warnings": True, "skip_download": True}
+    cookies = None
+    if YOUTUBE_COOKIES.is_file() and "youtube" in url:
+        fd, name = tempfile.mkstemp(suffix=".txt")
+        os.close(fd)
+        cookies = Path(name)
+        shutil.copyfile(YOUTUBE_COOKIES, cookies)  # yt-dlp réécrit le fichier : il travaille sur une copie
+        options["cookiefile"] = str(cookies)
+    try:
+        with yt_dlp.YoutubeDL(options) as ydl:
+            info = ydl.extract_info(url, download=False)
+    except yt_dlp.utils.DownloadError as e:
+        raise RuntimeError(f"Chaîne illisible : {str(e)[-200:]}")
+    finally:
+        if cookies:
+            cookies.unlink(missing_ok=True)
+    return channel_entries(info, url)
+
+
+def channel_entries(info: dict, url: str) -> list[dict]:
+    """Entrées de yt-dlp ramenées à : id, url, titre, live (direct en cours ou annoncé)."""
+    out = []
+    for e in info.get("entries") or []:
+        if not e or not e.get("id"):
+            continue
+        link = e.get("url") or ""
+        if not link.startswith("http") and "youtube" in url:
+            link = f"https://www.youtube.com/watch?v={e['id']}"
+        out.append({"id": str(e["id"]), "url": link, "title": (e.get("title") or link)[:200],
+                    "live": e.get("live_status") in ("is_live", "is_upcoming", "post_live")})
+    return out
+
+
+def new_entries(entries: list[dict], seen: list[str], limit: int = WATCH_IMPORTS) -> list[dict]:
+    """Vidéos jamais vues et terminées (pas un direct en cours), les plus récentes d'abord dans `entries` ; rendues de la plus ancienne à la plus récente."""
+    fresh = [e for e in entries if e["id"] not in seen and not e["live"] and e["url"].startswith("http")]
+    return list(reversed(fresh[:limit]))
+
+
+def watch(conn):
+    """Relève une chaîne suivie dont le dernier relevé date de plus d'une heure, et importe ses nouvelles vidéos."""
+    row = conn.execute(
+        f'SELECT * FROM "Watch" WHERE "checkedAt" IS NULL OR "checkedAt" < {NOW} - interval \'{WATCH_EVERY}\' ORDER BY "checkedAt" NULLS FIRST LIMIT 1'
+    ).fetchone()
+    if row is None:
+        return
+    seen, error = list(row["seen"] or []), None
+    try:
+        entries = channel_videos(row["url"])
+        # Premier relevé réussi : les vidéos déjà en ligne sont notées comme vues, rien n'est importé.
+        first = row["checkedAt"] is None or (not seen and row["error"] is not None)
+        fresh = [] if first else new_entries(entries, seen)
+        if fresh and free_quota(conn, row["userId"]) <= 0:
+            raise Fatal("Quota de stockage plein : nouvelles vidéos non importées.")
+        for e in fresh:
+            source_id = uuid.uuid4().hex
+            conn.execute('INSERT INTO "Source" (id, "userId", kind, url, title, status, "watchId") VALUES (%s, %s, %s, %s, %s, %s, %s)',
+                         [source_id, row["userId"], row["platform"], e["url"], e["title"], "downloading", row["id"]])
+            conn.execute('INSERT INTO "Job" (id, "userId", "sourceId", type, payload) VALUES (%s, %s, %s, %s, %s)',
+                         [uuid.uuid4().hex, row["userId"], source_id, "ingest", Jsonb({"sourceId": source_id, "watchId": row["id"]})])
+        # Les directs en cours ne sont pas notés : leur rediffusion sera importée une fois terminée.
+        seen = list(dict.fromkeys([e["id"] for e in entries if not e["live"]] + seen))[:100]
+    except Exception as e:
+        error = str(e)[:300]
+    conn.execute(f'UPDATE "Watch" SET "checkedAt" = {NOW}, error = %s, seen = %s WHERE id = %s', [error, seen, row["id"]])
+    print(f"Chaîne {row['id']} : {error or 'relevée'}.", flush=True)
+
+
+# --- Notifications push ---
+
+VAPID_KEY = DATA / "_admin" / "vapid-private.pem"
+VAPID_PUBLIC = DATA / "_admin" / "vapid-public.txt"  # lu par le site pour abonner les navigateurs
+
+
+def vapid_keys():
+    """Clés VAPID des notifications push, créées au premier démarrage dans le volume de données (jamais dans le dépôt)."""
+    if VAPID_KEY.is_file() and VAPID_PUBLIC.is_file():
+        return
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    VAPID_KEY.parent.mkdir(parents=True, exist_ok=True)
+    VAPID_KEY.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    VAPID_KEY.chmod(0o600)
+    raw = key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    VAPID_PUBLIC.write_text(base64.urlsafe_b64encode(raw).rstrip(b"=").decode())
+
+
+def push(conn, user_id: str, title: str, body: str, url: str = "/app"):
+    """Notification sur les navigateurs abonnés de l'utilisateur. Un abonnement expiré est supprimé ; une panne n'arrête rien."""
+    try:
+        subs = conn.execute('SELECT * FROM "PushSub" WHERE "userId" = %s', [user_id]).fetchall()
+        if not subs or not VAPID_KEY.is_file():
+            return
+        from pywebpush import WebPushException, webpush
+
+        claims = {"sub": os.environ.get("APP_URL", "https://hooklip.io").rstrip("/")}
+        for sub in subs:
+            try:
+                webpush({"endpoint": sub["endpoint"], "keys": {"p256dh": sub["p256dh"], "auth": sub["auth"]}},
+                        json.dumps({"title": title, "body": body, "url": url}), vapid_private_key=str(VAPID_KEY),
+                        vapid_claims=dict(claims), timeout=10)
+            except WebPushException as e:
+                if e.response is not None and e.response.status_code in (404, 410):  # navigateur désabonné
+                    conn.execute('DELETE FROM "PushSub" WHERE id = %s', [sub["id"]])
+                else:
+                    traceback.print_exc()
+    except Exception:
+        traceback.print_exc()
+
+
 def run(conn, job):
     try:
         HANDLERS[job["type"]](conn, job)
@@ -1211,6 +1500,7 @@ def run(conn, job):
                 networks.send_mail(user["email"], "Hooklip : une publication a échoué", *failure_mail(message, app))
             except Exception:
                 traceback.print_exc()
+            push(conn, job["userId"], "Publication échouée", message[:150], "/app/calendrier")
         if job["clipId"] and job["type"] == "render":
             conn.execute('UPDATE "Clip" SET status = %s, error = %s WHERE id = %s', ["error", message, job["clipId"]])
 
@@ -1220,16 +1510,21 @@ def main():
         # shortcut: suppose un seul worker. Avec plusieurs, ne relancer que les jobs
         # dont "updatedAt" est vieux (worker mort), pas tous les jobs en cours.
         conn.execute("UPDATE \"Job\" SET status = 'queued' WHERE status = 'running'")
+        try:
+            vapid_keys()
+        except Exception:
+            traceback.print_exc()
         print("Worker prêt.", flush=True)
         last_purge = last_reco = 0.0
         while True:
             # Chaque minute : une niche est-elle due ? « Actualiser » dans le site remet fetchedAt à vide.
             if time.time() - last_reco > 60:
                 last_reco = time.time()
-                try:
-                    recommend(conn)
-                except Exception:
-                    traceback.print_exc()
+                for task in (recommend, watch):
+                    try:
+                        task(conn)
+                    except Exception:
+                        traceback.print_exc()
             if time.time() - last_purge > float(os.environ.get("PURGE_EVERY_SECONDS", "600")):
                 last_purge = time.time()
                 for task in (purge, autopilot, digest):  # une tâche en panne ne bloque pas les autres

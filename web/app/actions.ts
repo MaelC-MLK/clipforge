@@ -14,10 +14,12 @@ import { db } from "@/lib/db";
 import { abs, listMusic, storageError, YOUTUBE_COOKIES } from "@/lib/storage";
 import { emailHtml, mailConfigured, sendMail } from "@/lib/mail";
 import { APP_URL } from "@/lib/oauth";
-import { type Edit, MAX_PARTS, MIN_PART_SECONDS, sanitizeEdit, sanitizeWords, splitParts, type Word } from "@/lib/edit";
+import { DEFAULT_EDIT, type Edit, MAX_PARTS, MIN_PART_SECONDS, sanitizeEdit, sanitizeWords, splitParts, type Word } from "@/lib/edit";
 import { hashPassword, MAX_PASSWORD, MIN_PASSWORD, verifyPassword } from "@/lib/password";
 import { type ClipMeta, DAILY_LIMITS, isProvider, PROVIDERS } from "@/lib/publish";
 import { MAX_CLIP_SECONDS } from "@/lib/upload";
+import { channelPage, MAX_WATCHES } from "@/lib/watch";
+import { findReviewLink, REVIEW_DAYS } from "@/lib/review";
 import { type Category, EVERY_HOURS, isNichePlatform, LANGUAGES, MAX_NICHES, NICHE_PLATFORMS, searchCategories, twitchConfigured } from "@/lib/niches";
 
 export type FormState = { error?: string; ok?: string };
@@ -860,4 +862,94 @@ export async function setWeeklyDigest(on: boolean) {
   const user = await requireUser();
   await db.user.update({ where: { id: user.id }, data: { weeklyDigest: Boolean(on) } });
   revalidatePath("/app/compte");
+}
+
+// --- Chaînes suivies ---
+
+/** Suit une chaîne YouTube ou un compte Twitch : ses nouvelles vidéos sont importées, analysées et découpées par le worker. */
+export async function addWatch(input: { url: string; clips: number }): Promise<FormState> {
+  const user = await requireUser();
+  const page = channelPage(String(input.url ?? ""));
+  if (!page) return { error: "Colle l'adresse d'une chaîne YouTube (youtube.com/@pseudo) ou d'un compte Twitch (twitch.tv/pseudo)." };
+  if ((await db.watch.count({ where: { userId: user.id } })) >= MAX_WATCHES) return { error: `${MAX_WATCHES} chaînes au maximum.` };
+  if (await db.watch.findFirst({ where: { userId: user.id, url: page.url } })) return { error: "Cette chaîne est déjà suivie." };
+  // Montage des clips : le préréglage de marque du moment, sinon les réglages par défaut.
+  const brand = user.brandTemplateId ? await db.template.findFirst({ where: { id: user.brandTemplateId, userId: user.id } }) : null;
+  const edit = await checkedEdit(user.id, { ...Object(brand?.edit ?? DEFAULT_EDIT), customWords: false, keyframes: [] });
+  await db.watch.create({
+    data: { userId: user.id, ...page, clips: Math.min(10, Math.max(1, Math.round(Number(input.clips) || 3))), edit: typeof edit === "string" ? DEFAULT_EDIT : edit },
+  });
+  revalidatePath("/app/sources");
+  return { ok: "Chaîne suivie. Les vidéos déjà en ligne sont ignorées : seules les prochaines seront importées." };
+}
+
+export async function deleteWatch(id: string) {
+  const user = await requireUser();
+  await db.watch.deleteMany({ where: { id: String(id), userId: user.id } });
+  revalidatePath("/app/sources");
+}
+
+// --- Validation par un client ---
+
+
+/** Lien à envoyer à un client : il approuve ou refuse les clips choisis, sans compte. Le jeton n'est montré qu'une fois. */
+export async function createReviewLink(input: { name: string; clipIds: string[] }): Promise<FormState & { url?: string }> {
+  const user = await requireUser();
+  const ids = (Array.isArray(input.clipIds) ? input.clipIds : []).slice(0, 50).map(String);
+  const clips = await db.clip.findMany({ where: { id: { in: ids }, userId: user.id, status: "rendered" }, select: { id: true } });
+  if (clips.length === 0) return { error: "Choisis au moins une vidéo prête." };
+  const token = randomBytes(24).toString("base64url");
+  await db.reviewLink.create({ data: { userId: user.id, tokenHash: sha256(token), name: String(input.name ?? "").trim().slice(0, 80) || "Client", clipIds: clips.map((c) => c.id) } });
+  // Le pilote automatique attend l'avis du client avant de publier ces clips.
+  await db.clip.updateMany({ where: { id: { in: clips.map((c) => c.id) } }, data: { review: "pending", reviewNote: null } });
+  return { ok: `Lien prêt pour ${clips.length} vidéo${clips.length > 1 ? "s" : ""}, valable ${REVIEW_DAYS} jours.`, url: `${APP_URL}/avis/${token}` };
+}
+
+/** Réponse du client (page publique /avis/[jeton]) : approuvé ou refusé, avec un commentaire facultatif. */
+export async function answerReview(input: { token: string; clipId: string; approved: boolean; note: string }): Promise<FormState> {
+  const link = await findReviewLink(input.token);
+  if (!link || !link.clipIds.includes(String(input.clipId))) return { error: "Lien expiré ou vidéo introuvable." };
+  await db.clip.updateMany({
+    where: { id: String(input.clipId), userId: link.userId },
+    data: { review: input.approved ? "approved" : "rejected", reviewNote: String(input.note ?? "").trim().slice(0, 500) || null },
+  });
+  return { ok: input.approved ? "Merci, vidéo approuvée." : "Merci, vidéo refusée." };
+}
+
+// --- Notifications push et validation sur mobile ---
+
+/** Enregistre l'abonnement push d'un navigateur (téléphone ou ordinateur). Le worker y envoie les alertes. */
+export async function savePushSub(input: { endpoint: string; keys: { p256dh: string; auth: string } }): Promise<FormState> {
+  const user = await requireUser();
+  const endpoint = String(input?.endpoint ?? "");
+  const p256dh = String(input?.keys?.p256dh ?? "");
+  const auth = String(input?.keys?.auth ?? "");
+  if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !/^[\w-]{20,200}$/.test(p256dh) || !/^[\w-]{10,100}$/.test(auth))
+    return { error: "Abonnement invalide." };
+  const data = { userId: user.id, p256dh, auth };
+  await db.pushSub.upsert({ where: { endpoint }, create: { endpoint, ...data }, update: data });
+  return { ok: "Notifications activées sur cet appareil." };
+}
+
+export async function deletePushSub(endpoint: string) {
+  const user = await requireUser();
+  await db.pushSub.deleteMany({ where: { endpoint: String(endpoint), userId: user.id } });
+}
+
+/** Valider un moment proposé (écran Valider) : il devient un clip avec le préréglage de marque, puis disparaît de la liste. */
+export async function acceptCandidate(id: string): Promise<FormState> {
+  const user = await requireUser();
+  const candidate = await db.candidate.findFirst({ where: { id: String(id), userId: user.id } });
+  if (!candidate) return { error: "Moment introuvable." };
+  const brand = user.brandTemplateId ? await db.template.findFirst({ where: { id: user.brandTemplateId, userId: user.id } }) : null;
+  const result = await newClip({
+    sourceId: candidate.sourceId,
+    title: candidate.title,
+    start: candidate.start,
+    end: Math.min(candidate.end, candidate.start + MAX_CLIP_SECONDS),
+    edit: { ...Object(brand?.edit ?? DEFAULT_EDIT), keyframes: [] },
+  });
+  if ("error" in result) return result;
+  await db.candidate.deleteMany({ where: { id: candidate.id } });
+  return { ok: "Clip en préparation." };
 }

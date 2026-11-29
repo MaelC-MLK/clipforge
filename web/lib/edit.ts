@@ -2,12 +2,16 @@
 // le worker Python lit les mêmes champs dans worker/worker.py et worker/render.py.
 
 export const FONTS = ["Montserrat", "Bebas Neue", "Lato"] as const; // installées dans worker/Dockerfile
-export const CROPS = ["face", "center", "manual", "split"] as const;
+export const CROPS = ["face", "center", "manual", "split", "duo"] as const; // duo : deux visages empilés (podcast)
 export const POSITIONS = ["bottom", "middle", "top"] as const;
 export const PRESETS = ["karaoke", "big"] as const;
 // Formats de sortie, en pixels (même table que FORMATS dans worker/render.py).
 export const FORMAT_SIZES = { "9:16": [1080, 1920], "4:5": [1080, 1350], "1:1": [1080, 1080], "16:9": [1920, 1080] } as const;
 export const FORMATS = Object.keys(FORMAT_SIZES) as (keyof typeof FORMAT_SIZES)[];
+
+// Langues de traduction des sous-titres (mêmes codes que LANGUAGE_NAMES dans worker/worker.py). "" = pas de traduction.
+export const TRANSLATIONS = { "": "Pas de traduction", en: "Anglais", es: "Espagnol", de: "Allemand", it: "Italien", pt: "Portugais", fr: "Français" } as const;
+const TRANSLATION_CODES = Object.keys(TRANSLATIONS) as (keyof typeof TRANSLATIONS)[];
 
 export type Word = { w: string; start: number; end: number };
 
@@ -52,6 +56,9 @@ export type Edit = {
   voiceOnly: boolean; // garde seulement la voix (Demucs) : musique et sons du jeu retirés
   denoise: boolean; // atténue le bruit de fond
   customWords: boolean; // les mots ont été corrigés à la main : le worker ne retranscrit pas
+  outro: string; // message de fin, affiché pendant les 2,5 dernières secondes
+  emojis: boolean; // emoji sur les mots forts
+  translate: keyof typeof TRANSLATIONS; // sous-titres, accroche et message de fin traduits par Claude
 };
 
 export const DEFAULT_EDIT: Edit = {
@@ -80,6 +87,9 @@ export const DEFAULT_EDIT: Edit = {
   voiceOnly: false,
   denoise: false,
   customWords: false,
+  outro: "",
+  emojis: false,
+  translate: "",
 };
 
 const num = (v: unknown, min: number, max: number, fallback: number) => {
@@ -149,6 +159,9 @@ export function sanitizeEdit(input: unknown): Edit {
     voiceOnly: Boolean(i.voiceOnly),
     denoise: Boolean(i.denoise),
     customWords: Boolean(i.customWords),
+    outro: text(i.outro, 60),
+    emojis: Boolean(i.emojis),
+    translate: pick(i.translate, TRANSLATION_CODES, d.translate),
   };
 }
 

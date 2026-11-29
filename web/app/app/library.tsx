@@ -43,7 +43,7 @@ const Bar = ({ progress }: { progress: number }) => (
 );
 
 /** Deux pages sur les mêmes données, tenues à jour en direct : les sources à découper, ou les vidéos prêtes à publier. */
-export function Library({ initial, view }: { initial: LibraryState; view: "sources" | "videos" }) {
+export function Library({ initial, view, extra }: { initial: LibraryState; view: "sources" | "videos"; extra?: React.ReactNode }) {
   const [{ sources, clips }, setState] = useState(initial);
   const [playing, setPlaying] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -96,6 +96,7 @@ export function Library({ initial, view }: { initial: LibraryState; view: "sourc
               . Rappel : n&apos;importe que du contenu dont tu détiens les droits ou l&apos;autorisation du créateur.
             </p>
           </section>
+          {extra}
         </>
       ) : (
         <div className="flex flex-wrap items-end gap-3">
@@ -116,6 +117,7 @@ export function Library({ initial, view }: { initial: LibraryState; view: "sourc
           </Link>
         </div>
       )}
+      {view === "videos" && extra}
 
       <section>
         {view === "sources" && (
@@ -221,6 +223,14 @@ export function Library({ initial, view }: { initial: LibraryState; view: "sourc
                             ★ {c.score}
                           </span>
                         )}
+                        {c.review && (
+                          <span
+                            className={`badge ${c.review === "approved" ? "text-emerald-600" : c.review === "rejected" ? "text-red-600" : "text-amber-600"}`}
+                            title={c.reviewNote ? `Avis du client : ${c.reviewNote}` : undefined}
+                          >
+                            {c.review === "approved" ? "Client : approuvé" : c.review === "rejected" ? "Client : refusé" : "Avis client attendu"}
+                          </span>
+                        )}
                         {c.posts > 0 && (
                           <span className="badge text-slate-600">
                             {c.posts} publication{c.posts > 1 ? "s" : ""}
@@ -231,6 +241,7 @@ export function Library({ initial, view }: { initial: LibraryState; view: "sourc
                   </div>
                   {c.status === "rendering" && <Bar progress={c.progress} />}
                   {c.error && <p className="mt-2 text-sm text-red-600">{c.error}</p>}
+                  {c.reviewNote && <p className="mt-2 text-sm text-slate-600">« {c.reviewNote} »</p>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {c.status === "rendered" && (
                       <>

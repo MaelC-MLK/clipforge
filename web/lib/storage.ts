@@ -84,6 +84,8 @@ export async function listLibrary(userId: string) {
       progress: c.jobs[0]?.progress ?? 0,
       posts: c._count.publications,
       score: c.score,
+      review: c.review,
+      reviewNote: c.reviewNote,
     })),
   };
 }

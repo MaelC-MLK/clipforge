@@ -103,6 +103,90 @@ def select_expr(keep: list[tuple[float, float]]) -> str:
     return "+".join(f"between(t,{a:g},{b:g})" for a, b in keep)
 
 
+# Hésitations retirées avec les silences (mots entiers, sans ponctuation, en minuscules).
+FILLERS = {"euh", "heu", "euhh", "euuh", "hum", "hmm", "mmh", "bah", "ben", "uh", "um", "uhm", "erm", "er"}
+
+
+def bare(word: str) -> str:
+    """Mot en minuscules, sans accents ni ponctuation : sert aux comparaisons."""
+    import unicodedata
+
+    text = unicodedata.normalize("NFD", word.lower())
+    return "".join(c for c in text if c.isalnum() and not unicodedata.combining(c))
+
+
+def is_filler(word: dict) -> bool:
+    return bare(word["w"]) in FILLERS
+
+
+def drop_spans(keep: list[tuple[float, float]], spans: list[tuple[float, float]], min_len: float = 0.05) -> list[tuple[float, float]]:
+    """Retire des parties gardées les intervalles `spans` (les hésitations). Les morceaux trop courts disparaissent."""
+    out = []
+    for a, b in keep:
+        pieces = [(a, b)]
+        for s, e in spans:
+            pieces = [p for x, y in pieces for p in ((x, min(y, s)), (max(x, e), y)) if p[1] - p[0] >= min_len]
+        out += pieces
+    return [(round(a, 3), round(b, 3)) for a, b in out]
+
+
+# Emojis posés sur les mots forts (fichiers PNG Noto Emoji, téléchargés dans worker/Dockerfile).
+# Un mot correspond s'il est dans la liste, ou s'il commence par une entrée d'au moins 5 lettres (« incroyable » → « incroyablement »).
+EMOJIS = {
+    "1f4b0": ["argent", "fric", "thune", "euros", "dollars", "million", "millions", "milliard", "money", "cash", "riche", "rich"],
+    "1f525": ["feu", "incroyable", "fire", "insane", "chaud", "enorme"],
+    "1f602": ["mdr", "ptdr", "lol", "haha", "hahaha", "drole", "marrant", "funny", "rigole"],
+    "1f480": ["mort", "morte", "mourir", "dead", "tuer", "killed"],
+    "1f631": ["peur", "choque", "flippant", "horreur", "scared", "omg", "terrifiant"],
+    "2764": ["amour", "love", "coeur", "adore"],
+    "1f62d": ["pleure", "pleurer", "triste", "cry", "crying", "sad"],
+    "1f3c6": ["gagne", "gagner", "victoire", "champion", "win", "winner", "record"],
+    "1f680": ["fusee", "rocket", "decoller", "rapide", "fast"],
+    "1f914": ["pourquoi", "bizarre", "etrange", "why", "weird", "mystere"],
+    "1f4af": ["exactement", "exactly", "cent"],
+    "26a0": ["attention", "danger", "dangereux", "warning", "careful"],
+    "1f355": ["manger", "bouffe", "pizza", "food", "faim"],
+    "1f3ae": ["gaming", "game", "manette", "console"],
+    "1f92f": ["dingue", "fou", "folle", "crazy", "hallucinant"],
+    "1f4aa": ["muscle", "musculation", "strong", "force"],
+    "1f440": ["regarde", "regardez", "look", "secret"],
+    "1f389": ["bravo", "felicitations", "anniversaire", "party", "fete"],
+}
+
+
+def emoji_for(word: str) -> str | None:
+    w = bare(word)
+    if len(w) < 3:
+        return None
+    for code, keys in EMOJIS.items():
+        if w in keys or any(len(k) >= 5 and w.startswith(k) for k in keys):
+            return code
+    return None
+
+
+def emoji_moments(words: list[dict], limit: int, gap: float = 3.0, show: float = 1.2) -> list[tuple[float, float, str]]:
+    """Emojis à afficher : (début, fin, code), au plus `limit`, espacés d'au moins `gap` secondes."""
+    out: list[tuple[float, float, str]] = []
+    for word in words:
+        code = emoji_for(word["w"])
+        if code and len(out) < limit and (not out or word["start"] - out[-1][0] >= gap):
+            out.append((round(word["start"], 3), round(word["start"] + show, 3), code))
+    return out
+
+
+def spread_translation(segments: list[list[dict]], texts: list[str]) -> list[dict]:
+    """Sous-titres traduits : chaque phrase traduite occupe le temps de la phrase d'origine, ses mots répartis à parts égales."""
+    out = []
+    for seg, text in zip(segments, texts):
+        tokens = text.split()
+        if not seg or not tokens:
+            continue
+        a, b = seg[0]["start"], seg[-1]["end"]
+        step = (b - a) / len(tokens)
+        out += [{"w": t, "start": round(a + i * step, 3), "end": round(a + (i + 1) * step, 3)} for i, t in enumerate(tokens)]
+    return out
+
+
 def loud_peaks(levels: list[float], step: float, count: int, min_gap: float = 4.0) -> list[float]:
     """Instants des `count` moments les plus forts (cris, rires), espacés d'au moins `min_gap` secondes.
 
@@ -169,8 +253,9 @@ def _bgr(color: str) -> str:
 
 def build_ass(words: list[dict], style: dict | None = None, hook: str = "", watermark: str = "", duration: float = 0,
               hook_full: bool = False, hook_style: dict | None = None,
-              size: tuple[int, int] = (OUT_W, OUT_H)) -> str:
-    """Tout le texte incrusté : sous-titres, accroche (3 premières secondes, ou tout le clip avec hook_full), filigrane.
+              size: tuple[int, int] = (OUT_W, OUT_H), outro: str = "") -> str:
+    """Tout le texte incrusté : sous-titres, accroche (3 premières secondes, ou tout le clip avec hook_full), filigrane,
+    message de fin (outro, au centre pendant les 2,5 dernières secondes, dans le style de l'accroche).
 
     Style « karaoke » : la ligne reste affichée, le mot prononcé prend la couleur choisie.
     Style « big » : un seul mot à la fois, en gros.
@@ -212,6 +297,10 @@ def build_ass(words: list[dict], style: dict | None = None, hook: str = "", wate
         # \q0 : retour à la ligne automatique, seulement pour l'accroche.
         end = duration if hook_full and duration else min(3, duration) if duration else 3
         events.append(f"Dialogue: 2,{_ass_time(0)},{_ass_time(end)},Hook,,0,0,0,,{{\\q0\\fad(150,300)}}{(_ass_text if hs['upper'] else _ass_escape)(hook.strip())}")
+    if outro.strip() and duration:
+        # \an5 : centré, au-dessus des sous-titres de la fin.
+        start = max(0, duration - 2.5)
+        events.append(f"Dialogue: 3,{_ass_time(start)},{_ass_time(duration)},Hook,,0,0,0,,{{\\an5\\q0\\fad(200,0)}}{(_ass_text if hs['upper'] else _ass_escape)(outro.strip())}")
     for line in group_lines(words):
         for i, word in enumerate(line):
             end = line[i + 1]["start"] if i + 1 < len(line) else word["end"]
@@ -265,6 +354,7 @@ def render_cmd(
     points: list[tuple[float, float]], *, ass: str | None = None, keep: list[tuple[float, float]] | None = None,
     zooms: list[float] = (), voice: str | None = None, music: str | None = None, stack: str | None = None,
     stack_start: float = 0, source_audio: bool = True, audio: str | None = None,
+    points2: list[tuple[float, float]] | None = None, emojis: list[tuple[float, float, str]] = (),
 ) -> list[str]:
     """Rendu final H.264/AAC, 1080x1920 ou le format choisi (edit["format"]).
 
@@ -273,13 +363,18 @@ def render_cmd(
     keep : parties gardées quand on coupe les silences. zooms : instants des zooms.
     stack : vidéo secondaire empilée avec la principale, lue à partir de stack_start. music : fond sonore, baissé quand ça parle.
     audio : son qui remplace celui de la source, calé sur le début du clip (voix isolée).
+    points2 : mode duo (podcast), cadre de la personne de droite, affichée en bas ; points sert à celle de gauche, en haut.
+    emojis : (début, fin, image PNG) dans le temps du clip rendu, posés au-dessus des sous-titres.
     """
     w, h = size
     W, H = out_size(edit)
     out = sum(b - a for a, b in keep) if keep else duration
     split = edit.get("crop") == "split"
+    duo = edit.get("crop") == "duo"
     top_h = even(H * edit.get("ratio", 0.4))
-    if split:
+    if duo:
+        main_h = even(H / 2)
+    elif split:
         main_h = H - top_h  # facecam en haut, jeu en bas
     elif stack:
         main_h = top_h if edit.get("stackPosition") == "bottom" else H - top_h
@@ -306,6 +401,10 @@ def render_cmd(
         fw, fh = max(2, even(f["w"] * w)), max(2, even(f["h"] * h))
         fx, fy = min(int(f["x"] * w), w - fw), min(int(f["y"] * h), h - fh)
         graph = ["[0:v]split[m0][c0]", f"[m0]{main}[main]", f"[c0]crop={fw}:{fh}:{fx}:{fy},{fill(top_h)}[cam]", "[cam][main]vstack[lay]"]
+    elif duo:
+        x2 = crop_x_expr(points2 or [(0.0, 0.75)], w, cw)
+        graph = ["[0:v]split[d0][d1]", f"[d0]{main}[top]", f"[d1]crop={cw}:{ch}:'{x2}':{(h - ch) // 2},scale={W}:{H - main_h},setsar=1[bot]",
+                 "[top][bot]vstack[lay]"]
     elif stack:
         inputs += ["-stream_loop", "-1", *(["-ss", f"{stack_start:.2f}"] if stack_start > 0 else []), "-i", stack]  # plus courte que le clip : elle boucle
         order = "[main][sec]" if edit.get("stackPosition") == "bottom" else "[sec][main]"
@@ -324,14 +423,25 @@ def render_cmd(
         chain.append(f"select='{select_expr(keep)}',setpts=N/({fps})/TB")
     if ass:
         chain.append(f"ass={ass}")  # après la coupe : les sous-titres sont déjà recalés
+    layered = bool(emojis) or bool(edit.get("progressBar"))
+    graph.append(f"[lay]{','.join(chain) or 'null'}{'[pre]' if layered else '[v]'}")
+    current = "[pre]"
+    side = round(260 * min(W, H) / 1080)
+    for i, (a, b, png) in enumerate(emojis):
+        inputs += ["-loop", "1", "-framerate", fps, "-t", f"{out:.3f}", "-i", png]
+        graph += [
+            f"[{n}:v]scale={side}:{side},format=rgba,fade=t=in:st={a:g}:d=0.15:alpha=1,fade=t=out:st={max(b - 0.2, a):g}:d=0.2:alpha=1[e{i}]",
+            f"{current}[e{i}]overlay=x=(W-w)/2:y=H*0.28-h/2:enable='between(t,{a:g},{b:g})'[o{i}]",
+        ]
+        current = f"[o{i}]"
+        n += 1
     if edit.get("progressBar"):
         graph += [
-            f"[lay]{','.join(chain) or 'null'}[pre]",
             f"color=c=0xFFD400:s={W}x16:r={fps}:d={out:.3f}[bar]",
-            f"[pre][bar]overlay=x='-W+W*t/{out:.3f}':y=H-16[v]",
+            f"{current}[bar]overlay=x='-W+W*t/{out:.3f}':y=H-16[v]",
         ]
-    else:
-        graph.append(f"[lay]{','.join(chain) or 'null'}[v]")
+    elif emojis:
+        graph.append(f"{current}null[v]")
 
     base = None
     if voice:

@@ -23,6 +23,9 @@ model User {
   templates        Template[]
   niches           Niche[]
   recommendations  Recommendation[]
+  watches          Watch[]
+  reviewLinks      ReviewLink[]
+  pushSubs         PushSub[]
   id               String           @id @default(cuid())
   email            String           @unique // en minuscules
   passwordHash     String // scrypt, voir lib/password.ts
@@ -53,6 +56,9 @@ model Source {
   user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   kind       String // youtube | twitch | kick | other | upload
   final      Boolean     @default(false) // vidéo déjà montée : publiée telle quelle, rangée avec les clips
+  watchId    String? // chaîne suivie qui a importé cette vidéo
+  watch      Watch?      @relation(fields: [watchId], references: [id], onDelete: SetNull)
+  music      String? // musique signalée par la plateforme d'origine (« Artiste – Titre ») : risque de droits d'auteur
   url        String?
   title      String
   duration   Float? // secondes
@@ -81,6 +87,9 @@ model Clip {
   words        Json? // [{ w, start, end }] relatifs au début du clip, écrits par le worker ou corrigés par l'utilisateur
   language     String? // langue détectée, pour la voix de synthèse
   score        Int? // note de viralité de 0 à 100 : celle du moment détecté, puis celle de Claude avec les textes
+  coverAt      Float? // instant de la couverture dans le clip rendu (TikTok, Instagram) ; choisi par le worker ou l'utilisateur
+  review       String? // validation par un client : pending | approved | rejected ; vide = pas de validation demandée
+  reviewNote   String? // commentaire du client
   meta         Json? // titres, descriptions, hashtags et score proposés par Claude (type ClipMeta de lib/publish.ts)
   publications Publication[]
   status       String        @default("rendering") // rendering | rendered | error
@@ -277,4 +286,45 @@ model Autopilot {
   rule       Json // SeriesRule de lib/publish.ts, heures de Paris
   text       String   @default("") // ajouté sous chaque légende
   createdAt  DateTime @default(now())
+}
+
+// Chaîne YouTube ou compte Twitch suivi : chaque nouvelle vidéo est importée, analysée et découpée par le worker.
+model Watch {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform  String // youtube | twitch
+  url       String // page des vidéos de la chaîne
+  name      String
+  clips     Int       @default(3) // clips créés par vidéo, les mieux notés
+  edit      Json // montage appliqué aux clips créés (préréglage de marque au moment de l'ajout)
+  seen      String[] // identifiants des vidéos déjà vues, les plus récentes d'abord
+  checkedAt DateTime?
+  error     String?
+  createdAt DateTime  @default(now())
+  sources   Source[]
+
+  @@unique([userId, url])
+}
+
+// Lien envoyé à un client pour approuver ou refuser des clips sans compte. Seul le hash du jeton est stocké.
+model ReviewLink {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  name      String
+  clipIds   String[]
+  createdAt DateTime @default(now())
+}
+
+// Abonnement aux notifications push d'un navigateur (téléphone ou ordinateur).
+model PushSub {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
 }

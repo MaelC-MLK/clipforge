@@ -11,7 +11,7 @@ export default async function PublishPage({ params, searchParams }: { params: Pr
   const user = await requireUser();
   const { id } = await params;
   const { quand } = await searchParams; // date choisie depuis le calendrier
-  const clip = await db.clip.findFirst({ where: { id, userId: user.id } });
+  const clip = await db.clip.findFirst({ where: { id, userId: user.id }, include: { source: { select: { music: true } } } });
   if (!clip) notFound();
   // Arrivée depuis « Publier tel quel » : le rendu est encore en cours.
   if (clip.status !== "rendered")
@@ -49,6 +49,8 @@ export default async function PublishPage({ params, searchParams }: { params: Pr
           initialWhen={quand}
           posts={posts.map((p) => ({ accountId: p.accountId, at: p.scheduledAt.toISOString(), status: p.status }))}
           hours={bestHours(history.map((p) => ({ at: p.scheduledAt, views: p.views })))}
+          music={clip.source.music}
+          review={clip.review}
           accounts={accounts.flatMap((a) => (isProvider(a.provider) ? [{ id: a.id, provider: a.provider, name: a.name }] : []))}
         />
       </div>

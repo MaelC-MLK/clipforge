@@ -9,8 +9,9 @@ from crypto import decrypt, encrypt
 from detect import (bucket_mean, build_candidates, clean_moments, cli_answer, combine, cost_usd, estimate_cost, format_slice,
                     mean_score, normalize, pick_moments, slices, spread, why)
 from publish import MB, clip_bytes, public_token, tiktok_chunks
-from render import (build_ass, build_srt, crop_size, crop_x_expr, group_lines, keep_intervals, loud_peaks, remap_time,
-                    remap_words, render_cmd, select_expr, smooth, speech_segments, voice_cmd)
+from render import (build_ass, build_srt, crop_size, crop_x_expr, drop_spans, emoji_for, emoji_moments, group_lines, is_filler,
+                    keep_intervals, loud_peaks, remap_time, remap_words, render_cmd, select_expr, smooth, speech_segments,
+                    spread_translation, voice_cmd)
 import worker
 from worker import Fatal, check_duration, download_error, niche_clips, proxy_cmd
 
@@ -556,6 +557,56 @@ class FormatTest(unittest.TestCase):
         ass = build_ass([], hook="Titre", duration=5, size=(1080, 1080))
         self.assertIn("PlayResY: 1080", ass)
         self.assertIn("Style: Hook,Montserrat,50,", ass)  # 84 x 0.6 : taille plancher
+
+
+class MontageTest(unittest.TestCase):
+    def test_hesitations_coupees(self):
+        words = [{"w": "Alors", "start": 0.0, "end": 0.4}, {"w": "euh...", "start": 0.5, "end": 0.9}, {"w": "voilà", "start": 1.0, "end": 1.4}]
+        self.assertTrue(is_filler(words[1]))
+        self.assertFalse(is_filler(words[0]))
+        keep = drop_spans(keep_intervals([w for w in words if not is_filler(w)], 2), [(0.5, 0.9)])
+        self.assertEqual(keep, [(0.0, 0.5), (0.9, 1.55)])
+        self.assertEqual(drop_spans([(0.0, 1.0)], [(0.0, 0.98)]), [])  # morceau restant trop court
+
+    def test_emojis_sur_les_mots_forts(self):
+        self.assertEqual(emoji_for("ARGENT !"), "1f4b0")
+        self.assertEqual(emoji_for("incroyablement"), "1f525")  # début d'un mot de 5 lettres ou plus
+        self.assertIsNone(emoji_for("le"))
+        self.assertIsNone(emoji_for("forte"))  # « fort » n'est pas une entrée : pas de faux positif
+        words = [{"w": "argent", "start": 1.0, "end": 1.3}, {"w": "fric", "start": 2.0, "end": 2.2}, {"w": "peur", "start": 5.0, "end": 5.3}]
+        self.assertEqual(emoji_moments(words, 5), [(1.0, 2.2, "1f4b0"), (5.0, 6.2, "1f631")])  # 3 s d'écart au moins
+        self.assertEqual(len(emoji_moments(words, 1)), 1)
+
+    def test_traduction_garde_le_minutage(self):
+        out = spread_translation([[{"w": "Salut", "start": 0.0, "end": 0.5}, {"w": "toi", "start": 0.5, "end": 1.0}]], ["Hi there you"])
+        self.assertEqual([w["w"] for w in out], ["Hi", "there", "you"])
+        self.assertEqual((out[0]["start"], out[-1]["end"]), (0.0, 1.0))
+
+    def test_message_de_fin(self):
+        ass = build_ass([], outro="Suis-moi", duration=10)
+        self.assertIn(r"Dialogue: 3,0:00:07.50,0:00:10.00,Hook,,0,0,0,,{\an5\q0\fad(200,0)}Suis-moi", ass)
+
+    def test_mode_podcast_et_emojis(self):
+        graph = " ".join(render_cmd(Path("/s.mp4"), Path("/o.mp4"), 0, 10, (1920, 1080), "30", {"crop": "duo"}, [(0.0, 0.3)],
+                                    points2=[(0.0, 0.7)], emojis=[(1.0, 2.2, "/opt/emoji/1f4b0.png")]))
+        self.assertIn("[d0]crop=1214:1078:'0'", graph)  # moitié de 1080x1920 : 1080x960 ; visage de gauche en haut
+        self.assertIn("[d1]crop=1214:1078:'706'", graph)
+        self.assertIn("scale=1080:960", graph)
+        self.assertIn("[top][bot]vstack[lay]", graph)
+        self.assertIn("overlay=x=(W-w)/2:y=H*0.28-h/2:enable='between(t,1,2.2)'", graph)
+        self.assertIn("-loop 1 -framerate 30 -t 10.000 -i /opt/emoji/1f4b0.png", graph)
+
+    def test_chaines_suivies(self):
+        info = {"entries": [{"id": "new2", "title": "Live", "live_status": "is_live"}, {"id": "new1", "title": "Vidéo"}, {"id": "old"}, None]}
+        entries = worker.channel_entries(info, "https://www.youtube.com/@x/videos")
+        self.assertEqual(entries[1]["url"], "https://www.youtube.com/watch?v=new1")
+        self.assertEqual([e["id"] for e in worker.new_entries(entries, ["old"])], ["new1"])  # le direct attend la fin
+        many = [{"id": str(i), "url": f"https://t/{i}", "title": "", "live": False} for i in range(5)]
+        self.assertEqual([e["id"] for e in worker.new_entries(many, [])], ["1", "0"])  # 2 au plus, la plus ancienne d'abord
+
+    def test_musique_signalee(self):
+        self.assertEqual(worker.source_music({"track": "Titre", "artist": "Artiste"}), "Artiste – Titre")
+        self.assertIsNone(worker.source_music({"title": "Vlog"}))
 
 
 if __name__ == "__main__":
