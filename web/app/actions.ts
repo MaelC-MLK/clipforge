@@ -12,7 +12,7 @@ import { costUsd, estimateAnalysisUsd, monthSpentUsd } from "@/lib/cost";
 import { decrypt, encrypt } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { abs, listMusic, storageError, YOUTUBE_COOKIES } from "@/lib/storage";
-import { mailConfigured, sendMail } from "@/lib/mail";
+import { emailHtml, mailConfigured, sendMail } from "@/lib/mail";
 import { APP_URL } from "@/lib/oauth";
 import { type Edit, MAX_PARTS, MIN_PART_SECONDS, sanitizeEdit, sanitizeWords, splitParts, type Word } from "@/lib/edit";
 import { hashPassword, MAX_PASSWORD, MIN_PASSWORD, verifyPassword } from "@/lib/password";
@@ -594,6 +594,13 @@ export async function requestReset(_: FormState, form: FormData): Promise<FormSt
       email,
       "Hooklip : choisir un nouveau mot de passe",
       `Bonjour,\n\nPour choisir un nouveau mot de passe, ouvre ce lien (valable une heure, utilisable une fois) :\n\n${link}\n\nSi tu n'as rien demandé, ignore ce message : ton mot de passe ne change pas.\n`,
+      emailHtml({
+        preheader: "Ton lien pour choisir un nouveau mot de passe, valable une heure.",
+        title: "Choisis un nouveau mot de passe",
+        paragraphs: ["Tu as demandé à changer le mot de passe de ton compte Hooklip. Le bouton ci-dessous est valable une heure, et une seule fois."],
+        button: { label: "Choisir mon mot de passe", url: link },
+        footer: "Tu n'as rien demandé ? Ignore ce message : ton mot de passe ne change pas.",
+      }),
     ).catch((e) => {
       console.error(e);
       return false;

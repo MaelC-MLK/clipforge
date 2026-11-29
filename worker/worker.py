@@ -25,6 +25,7 @@ from psycopg.types.json import Jsonb
 
 import publish as networks
 from crypto import decrypt, encrypt
+from emails import render_email
 from detect import (BUCKET, bucket_mean, build_candidates, clean_moments, cli_answer, combine, cost_usd, format_slice,
                     normalize, slices, spread)
 from render import (build_ass, build_srt, keep_intervals, loud_peaks, out_size, remap_words, render_cmd, smooth,
@@ -1019,6 +1020,44 @@ def digest_text(s: dict, app: str) -> str:
     return "\n".join(lines)
 
 
+DIGEST_FOOTER = "Tu reçois ce résumé chaque lundi. Pour l'arrêter : page Compte de Hooklip, « Résumé de la semaine »."
+
+
+def digest_html(s: dict, app: str) -> str:
+    """Même contenu que digest_text, mis en forme : tuile des vues, compteurs en grille, alertes."""
+    callouts = []
+    if s["failed"]:
+        callouts.append(("À corriger", f"{s['failed']} publication(s) en échec cette semaine : relance-les depuis le calendrier.", "red"))
+    if s["reserve"] < 3:
+        callouts.append(("Réserve presque vide", "Prépare de nouveaux clips pour garder ton rythme de publication.", "amber"))
+    best = f"Meilleur post : « {s['best'][0]} », {spaced(s['best'][1])} vues" if s["best"] else ""
+    return render_email(
+        preheader=f"{s['published']} vidéo(s) publiée(s), {spaced(s['views'])} vues cette semaine.",
+        title="Ta semaine sur Hooklip",
+        hero=("Vues relevées sur 7 jours", spaced(s["views"]), best),
+        stats=[(str(s["published"]), "publiées cette semaine", "#059669"), (str(s["scheduled"]), "programmées sur 7 jours", "#7c3aed"),
+               (str(s["reserve"]), "en réserve, jamais publiées", "#0f172a"), (str(s["failed"]), "en échec", "#dc2626" if s["failed"] else "#0f172a")],
+        callouts=callouts,
+        button=("Ouvrir Hooklip", f"{app}/app"),
+        footer=DIGEST_FOOTER,
+    )
+
+
+def failure_mail(message: str, app: str) -> tuple[str, str]:
+    """(texte, HTML) de l'alerte envoyée quand une publication planifiée échoue."""
+    text = (f"Une publication planifiée n'a pas pu partir.\n\nRaison : {message}\n\n"
+            f"Tu peux la relancer ou télécharger le clip pour le publier à la main : {app}/app/calendrier\n")
+    html = render_email(
+        preheader="Une publication planifiée n'a pas pu partir.",
+        title="Une publication a échoué",
+        paragraphs=["Une publication planifiée n'a pas pu partir. Tu peux la relancer depuis le calendrier, ou télécharger le clip pour le publier à la main."],
+        callouts=[("Raison donnée par le réseau", message, "red")],
+        button=("Ouvrir le calendrier", f"{app}/app/calendrier"),
+        footer="Hooklip te prévient dès qu'une publication échoue.",
+    )
+    return text, html
+
+
 def digest(conn):
     """Le lundi à partir de 8 h (Paris), un résumé de la semaine à chaque utilisateur qui a déjà publié et ne l'a pas désactivé."""
     local = datetime.now(PARIS)
@@ -1053,7 +1092,7 @@ def digest(conn):
         # Marqué envoyé même sans SMTP : pas de nouvel essai toutes les 10 minutes.
         conn.execute(f'UPDATE "User" SET "digestAt" = {NOW} WHERE id = %s', [user["id"]])
         try:
-            networks.send_mail(user["email"], "Hooklip : ta semaine", digest_text(summary, app))
+            networks.send_mail(user["email"], "Hooklip : ta semaine", digest_text(summary, app), digest_html(summary, app))
         except Exception:
             traceback.print_exc()
 
@@ -1169,9 +1208,7 @@ def run(conn, job):
             try:  # prévenir par email ; un envoi raté ne doit rien casser d'autre
                 user = conn.execute('SELECT email FROM "User" WHERE id = %s', [job["userId"]]).fetchone()
                 app = os.environ.get("APP_URL", "http://localhost:3000").rstrip("/")
-                networks.send_mail(user["email"], "Hooklip : une publication a échoué",
-                                   f"Une publication planifiée n'a pas pu partir.\n\nRaison : {message}\n\n"
-                                   f"Tu peux la relancer ou télécharger le clip pour le publier à la main : {app}/app/calendrier\n")
+                networks.send_mail(user["email"], "Hooklip : une publication a échoué", *failure_mail(message, app))
             except Exception:
                 traceback.print_exc()
         if job["clipId"] and job["type"] == "render":

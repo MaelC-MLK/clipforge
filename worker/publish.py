@@ -263,8 +263,11 @@ def instagram_stats(token: str, media: str) -> tuple[int | None, int | None]:
     return None, data.get("like_count")
 
 
-def send_mail(to: str, subject: str, body: str) -> bool:
-    """Envoie un email si SMTP_URL est configuré (smtp://utilisateur:motdepasse@hôte:port, ou smtps://). Sinon ne fait rien."""
+def send_mail(to: str, subject: str, body: str, html: str | None = None) -> bool:
+    """Envoie un email si SMTP_URL est configuré (smtp://utilisateur:motdepasse@hôte:port, ou smtps://). Sinon ne fait rien.
+
+    html : version mise en forme (emails.render_email) ; body reste la version texte, lue par les clients sans HTML.
+    """
     import smtplib
     from email.message import EmailMessage
     from urllib.parse import unquote, urlparse
@@ -277,6 +280,8 @@ def send_mail(to: str, subject: str, body: str) -> bool:
     message["To"] = to
     message["Subject"] = subject
     message.set_content(body)
+    if html:
+        message.add_alternative(html, subtype="html")
     smtp_class = smtplib.SMTP_SSL if url.scheme == "smtps" else smtplib.SMTP
     with smtp_class(url.hostname, url.port or (465 if url.scheme == "smtps" else 587), timeout=20) as smtp:
         if url.scheme != "smtps" and smtp.has_extn("starttls"):

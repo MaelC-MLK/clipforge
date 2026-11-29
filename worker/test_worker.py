@@ -535,6 +535,17 @@ class AutopilotTest(unittest.TestCase):
         self.assertIn("2 publication(s) en échec", text)
         self.assertIn("https://h.io/app", text)
 
+    def test_html_emails(self):
+        html = worker.digest_html({"published": 3, "views": 12500, "best": ("Le <b>but</b>", 9000), "scheduled": 4, "reserve": 1, "failed": 2}, "https://h.io")
+        self.assertIn("12 500", html)
+        self.assertIn("Le &lt;b&gt;but&lt;/b&gt;", html)  # texte des utilisateurs échappé
+        self.assertIn('href="https://h.io/app"', html)
+        self.assertIn("Réserve presque vide", html)
+        text, html = worker.failure_mail("Quota <dépassé>", "https://h.io")
+        self.assertIn("Raison : Quota <dépassé>", text)
+        self.assertIn("Quota &lt;dépassé&gt;", html)
+        self.assertIn('href="https://h.io/app/calendrier"', html)
+
 
 class FormatTest(unittest.TestCase):
     def test_square_and_landscape(self):
