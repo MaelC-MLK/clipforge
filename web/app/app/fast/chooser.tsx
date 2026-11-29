@@ -87,7 +87,7 @@ export function Chooser({ recos }: { recos: Reco[] }) {
           <p className="card text-sm text-slate-500">
             Aucun clip recommandé pour l&apos;instant. Ajoute des niches dans{" "}
             <Link href="/app/recommandes" className="text-violet-600 hover:underline">
-              Recommandés
+              Tendances
             </Link>
             .
           </p>

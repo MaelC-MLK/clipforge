@@ -13,15 +13,15 @@ const PATHS = [
     icon: "M13 2 4 14h7l-1 8 9-12h-7z",
   },
   {
-    href: "/app/sources",
-    title: "Découper",
+    href: "/app/importer",
+    title: "Importer",
     text: "Un live, une VOD ou un reportage : repère les meilleurs moments ou coupe tout en parties de 1:01.",
     action: "Tirer des clips d'une longue vidéo",
     icon: "M6 9a3 3 0 100-6 3 3 0 000 6zM6 21a3 3 0 100-6 3 3 0 000 6zM20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12",
   },
   {
     href: "/app/recommandes",
-    title: "Recommandés",
+    title: "Tendances",
     text: "Les clips les plus vus de tes niches Twitch et Kick, relevés automatiquement.",
     action: "Trouver des clips",
     icon: "M12 3c.5 3.5 5 5.5 5 10.5a5 5 0 01-10 0c0-2.5 1.5-4 2.5-5 .5 1.5 1.5 2.5 2.5 2.5 0-3-.5-5.5 0-8z",
@@ -61,7 +61,7 @@ export default async function HomePage() {
     failed > 0 && { href: "/app/calendrier", text: `${failed} publication${failed > 1 ? "s" : ""} en échec à corriger`, tone: "text-red-600" },
     cookies && { href: "/app/compte#youtube", text: cookies, tone: "text-amber-600" },
     daysLeft !== null && daysLeft < 3 && {
-      href: "/app/sources",
+      href: "/app/importer",
       text:
         ready === 0
           ? "Réserve vide : le pilote automatique n'a plus rien à publier"

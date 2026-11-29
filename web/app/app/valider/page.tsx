@@ -16,7 +16,7 @@ export default async function ValidatePage() {
   return (
     <div className="mx-auto max-w-md space-y-4">
       <div>
-        <h1 className="page-title">Valider</h1>
+        <h1 className="page-title">À valider</h1>
         <p className="mt-1 text-sm text-slate-500">
           Glisse à droite pour garder le moment, à gauche pour le jeter. Les moments gardés deviennent des clips avec ton préréglage de
           marque.
@@ -26,7 +26,7 @@ export default async function ValidatePage() {
         <p className="rounded-2xl border border-dashed border-slate-900/15 px-5 py-10 text-center text-sm text-slate-500">
           Rien à valider. Lance une analyse depuis{" "}
           <Link href="/app/sources" className="text-violet-600 hover:underline">
-            Découper
+            Mes sources
           </Link>{" "}
           ou suis une chaîne.
         </p>

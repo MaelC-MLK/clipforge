@@ -47,7 +47,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <h1 className="page-title">Utilisation et compte</h1>
       {bienvenue && (
         <p role="status" className="rounded-lg border border-violet-200 bg-violet-50 p-4 text-sm text-violet-700">
-          Bienvenue ! Ton compte est créé. Tu peux déjà importer une vidéo depuis Fast clip ou Découper. Pour l&apos;analyse automatique et les textes de
+          Bienvenue ! Ton compte est créé. Tu peux déjà importer une vidéo depuis Fast clip ou Importer. Pour l&apos;analyse automatique et les textes de
           publication, ajoute ta clé API Claude ci-dessous.
         </p>
       )}

@@ -1,7 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isProvider } from "@/lib/publish";
-import { Autopilot, type Rule } from "./autopilot";
+import Link from "next/link";
 import { Calendar } from "./calendar";
 
 export default async function CalendarPage() {
@@ -21,7 +21,7 @@ export default async function CalendarPage() {
       select: { id: true, title: true, start: true, end: true, _count: { select: { publications: true } } },
     }),
     db.account.findMany({ where: { userId: user.id }, orderBy: { createdAt: "asc" } }),
-    db.autopilot.findUnique({ where: { userId: user.id } }),
+    db.autopilot.findUnique({ where: { userId: user.id }, select: { on: true } }),
   ]);
   const usable = accounts.flatMap((a) => (isProvider(a.provider) ? [{ id: a.id, provider: a.provider, name: a.name }] : []));
 
@@ -31,11 +31,13 @@ export default async function CalendarPage() {
         <h1 className="page-title">Calendrier</h1>
         <p className="mt-1 text-sm text-slate-500">Clique sur un jour pour voir ses publications ou y programmer une vidéo de ta réserve.</p>
       </div>
-      <Autopilot
-        initial={pilot && { on: pilot.on, accountIds: pilot.accountIds, rule: pilot.rule as Rule, text: pilot.text }}
-        accounts={usable}
-        reserve={clips.filter((c) => c._count.publications === 0).length}
-      />
+      <Link href="/app/pilote" className="card flex items-center gap-3 !py-3 transition hover:-translate-y-0.5">
+        <span className={`h-2.5 w-2.5 rounded-full ${pilot?.on ? "animate-pulse bg-emerald-500" : "bg-slate-400"}`} aria-hidden="true" />
+        <span className="flex-1 text-sm">
+          Pilote automatique <span className="font-medium">{pilot?.on ? "activé" : "en pause"}</span>
+        </span>
+        <span className="text-sm text-violet-600">Régler →</span>
+      </Link>
       <Calendar
         reserve={clips
           .map((c) => ({ id: c.id, title: c.title, seconds: c.end - c.start, posts: c._count.publications }))

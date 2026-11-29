@@ -9,8 +9,9 @@ export type Rule = { mode: "daily"; times: string[] } | { mode: "interval"; hour
 type Pilot = { on: boolean; accountIds: string[]; rule: Rule; text: string };
 
 /** Pilote automatique : une règle de sortie permanente, le worker vide la réserve tout seul (autopilot() dans worker/worker.py). */
-export function Autopilot({ initial, accounts, reserve }: { initial: Pilot | null; accounts: { id: string; provider: Provider; name: string }[]; reserve: number }) {
-  const [open, setOpen] = useState(false);
+export function Autopilot(props: { initial: Pilot | null; accounts: { id: string; provider: Provider; name: string }[]; reserve: number; open?: boolean }) {
+  const { initial, accounts, reserve } = props;
+  const [open, setOpen] = useState(Boolean(props.open));
   const [selected, setSelected] = useState(initial?.accountIds ?? accounts.map((a) => a.id));
   const [mode, setMode] = useState<Rule["mode"]>(initial?.rule.mode ?? "daily");
   const [times, setTimes] = useState(initial?.rule.mode === "daily" ? initial.rule.times : ["12:00", "18:00"]);

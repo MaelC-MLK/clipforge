@@ -11,6 +11,9 @@ const ICONS = {
   cut: "M6 9a3 3 0 100-6 3 3 0 000 6zM6 21a3 3 0 100-6 3 3 0 000 6zM20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12",
   reco: "M12 3c.5 3.5 5 5.5 5 10.5a5 5 0 01-10 0c0-2.5 1.5-4 2.5-5 .5 1.5 1.5 2.5 2.5 2.5 0-3-.5-5.5 0-8z",
   videos: "M4 5h16v14H4zM10 9.5v5l4.5-2.5z",
+  download: "M12 3v12M7 10l5 5 5-5M4 20h16",
+  channel: "M5 20a1 1 0 100-2 1 1 0 000 2zM4 11a9 9 0 019 9M4 4a16 16 0 0116 16",
+  pilot: "M21 12a9 9 0 11-2.6-6.4L21 8M21 3v5h-5M9 12l2 2 4-4",
   swipe: "M7 4h10v16H7zM3 9l-2 3 2 3M21 9l2 3-2 3M10 12l1.5 1.5L14 11",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   networks: "M8.5 10.5l7-4M8.5 13.5l7 4M6 15a3 3 0 100-6 3 3 0 000 6zM18 8a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6z",
@@ -21,37 +24,44 @@ const ICONS = {
 
 type Item = { href: string; label: string; hint: string; icon: string; also?: string[] };
 
-// Une section = un moment du travail. Chaque onglet fait une seule chose.
+// Les sections suivent le travail : faire entrer une vidéo, en tirer des clips, les publier, suivre les résultats.
+// Chaque onglet fait une seule chose ; les réglages qu'on fait une fois sont à part, en bas.
 const SECTIONS: { title: string; items: Item[] }[] = [
   { title: "", items: [{ href: "/app", label: "Accueil", hint: "Par où commencer", icon: ICONS.home }] },
+  {
+    title: "Importer",
+    items: [
+      { href: "/app/importer", label: "Lien ou fichier", hint: "Faire entrer une longue vidéo", icon: ICONS.download },
+      { href: "/app/chaines", label: "Chaînes suivies", hint: "Les nouvelles vidéos arrivent seules", icon: ICONS.channel },
+      { href: "/app/recommandes", label: "Tendances", hint: "Clips en vogue de tes niches", icon: ICONS.reco },
+    ],
+  },
   {
     title: "Créer",
     items: [
       { href: "/app/fast", label: "Fast clip", hint: "Une vidéo courte, prête en 3 étapes", icon: ICONS.fast },
-      { href: "/app/sources", label: "Découper", hint: "Tirer des clips d'une longue vidéo", icon: ICONS.cut },
-      { href: "/app/recommandes", label: "Recommandés", hint: "Clips en vogue de tes niches", icon: ICONS.reco },
-    ],
-  },
-  {
-    title: "Mes vidéos",
-    items: [
-      { href: "/app/valider", label: "Valider", hint: "Les moments proposés, un par un", icon: ICONS.swipe },
-      { href: "/app/videos", label: "Vidéos prêtes", hint: "Tout ce qui peut être publié", icon: ICONS.videos, also: ["/app/clips"] },
+      { href: "/app/sources", label: "Mes sources", hint: "Tirer des clips d'une longue vidéo", icon: ICONS.cut },
+      { href: "/app/valider", label: "À valider", hint: "Les moments proposés, un par un", icon: ICONS.swipe },
     ],
   },
   {
     title: "Publier",
     items: [
+      { href: "/app/videos", label: "Vidéos prêtes", hint: "Tout ce qui peut être publié", icon: ICONS.videos, also: ["/app/clips"] },
       { href: "/app/calendrier", label: "Calendrier", hint: "Publications programmées", icon: ICONS.calendar },
-      { href: "/app/reseaux", label: "Réseaux", hint: "Comptes connectés", icon: ICONS.networks },
+      { href: "/app/pilote", label: "Pilote automatique", hint: "Publier tout seul, à un rythme fixe", icon: ICONS.pilot },
     ],
   },
   { title: "Suivi", items: [{ href: "/app/tableau", label: "Statistiques", hint: "Vues et résultats", icon: ICONS.stats }] },
 ];
-const ACCOUNT: Item = { href: "/app/compte", label: "Compte", hint: "Clé, stockage, mot de passe", icon: ICONS.account };
-const ALL = [...SECTIONS.flatMap((s) => s.items), ACCOUNT];
+// Réglages, à part : on les fait une fois.
+const SETTINGS: Item[] = [
+  { href: "/app/reseaux", label: "Réseaux", hint: "Comptes connectés", icon: ICONS.networks },
+  { href: "/app/compte", label: "Compte", hint: "Clé, notifications, stockage", icon: ICONS.account },
+];
+const ALL = [...SECTIONS.flatMap((s) => s.items), ...SETTINGS];
 // Barre du bas sur mobile : les onglets les plus utilisés, le reste dans « Menu ».
-const MOBILE = ["/app", "/app/fast", "/app/sources", "/app/videos"];
+const MOBILE = ["/app", "/app/valider", "/app/videos", "/app/calendrier"];
 
 const Icon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -145,7 +155,7 @@ export function SideNav({ failed }: { failed: number }) {
           {s.items.map(link)}
         </div>
       ))}
-      <div className="space-y-0.5 border-t border-slate-900/10 pt-3">{link(ACCOUNT)}</div>
+      <div className="space-y-0.5 border-t border-slate-900/10 pt-3">{SETTINGS.map(link)}</div>
     </nav>
   );
 }

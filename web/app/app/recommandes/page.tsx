@@ -13,7 +13,7 @@ export default async function RecommendedPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="page-title">Clips recommandés</h1>
+        <h1 className="page-title">Tendances</h1>
         <p className="mt-1 text-sm text-slate-500">
           Les clips les plus vus de tes niches Twitch et Kick, relevés automatiquement. Importe ceux qui te plaisent pour les monter.
         </p>

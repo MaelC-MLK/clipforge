@@ -37,7 +37,13 @@ function Badge({ status, progress }: { status: string; progress: number }) {
 }
 
 const Bar = ({ progress }: { progress: number }) => (
-  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-900/10" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+  <div
+    className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-900/10"
+    role="progressbar"
+    aria-valuenow={progress}
+    aria-valuemin={0}
+    aria-valuemax={100}
+  >
     <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-blue-500 transition-all" style={{ width: `${progress}%` }} />
   </div>
 );
@@ -70,32 +76,26 @@ export function Library({ initial, view, extra }: { initial: LibraryState; view:
     }
   }, [sources, clips]);
 
-  const empty = (text: string) => <p className="rounded-2xl border border-dashed border-slate-900/15 px-5 py-10 text-center text-sm text-slate-500">{text}</p>;
+  const empty = (text: string) => (
+    <p className="rounded-2xl border border-dashed border-slate-900/15 px-5 py-10 text-center text-sm text-slate-500">{text}</p>
+  );
 
   return (
     <div className="space-y-6">
       {view === "sources" ? (
         <>
-          <div>
-            <h1 className="page-title">Découper</h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Importe une longue vidéo (live, VOD, reportage), puis ouvre-la pour en tirer des clips : à la main, par l&apos;analyse des
-              meilleurs moments ou en découpage automatique. Les clips rendus arrivent dans Vidéos prêtes.
-            </p>
-          </div>
-          <section className="space-y-3">
-            <div className="grid gap-4 md:grid-cols-2">
-              <UrlForm />
-              <UploadForm />
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex-1">
+              <h1 className="page-title">Mes sources</h1>
+              <p className="mt-1 text-sm text-slate-500">
+                Tes longues vidéos importées. Ouvre-en une pour en tirer des clips : à la main, par l&apos;analyse des meilleurs moments ou en
+                découpage automatique. Les clips rendus arrivent dans Vidéos prêtes.
+              </p>
             </div>
-            <p className="text-xs text-slate-500">
-              Vidéo courte déjà montée ? Passe plutôt par{" "}
-              <Link href="/app/fast" className="text-violet-600 hover:underline">
-                Fast clip
-              </Link>
-              . Rappel : n&apos;importe que du contenu dont tu détiens les droits ou l&apos;autorisation du créateur.
-            </p>
-          </section>
+            <Link href="/app/importer" className="btn">
+              Importer une vidéo
+            </Link>
+          </div>
           {extra}
         </>
       ) : (
@@ -112,8 +112,8 @@ export function Library({ initial, view, extra }: { initial: LibraryState; view:
           <Link href="/app/fast" className="btn">
             Nouveau fast clip
           </Link>
-          <Link href="/app/sources" className="btn-ghost">
-            Découper une vidéo
+          <Link href="/app/importer" className="btn-ghost">
+            Importer une vidéo
           </Link>
         </div>
       )}
@@ -123,9 +123,9 @@ export function Library({ initial, view, extra }: { initial: LibraryState; view:
         {view === "sources" && (
           <>
             <h2 className="mb-3 text-lg font-semibold">
-              Mes sources <span className="text-sm font-normal text-slate-500">· {raw.length}</span>
+              Vidéos <span className="text-sm font-normal text-slate-500">· {raw.length}</span>
             </h2>
-            {raw.length === 0 && empty("Aucune source pour l'instant. Importe une longue vidéo ci-dessus.")}
+            {raw.length === 0 && empty("Aucune source pour l'instant. Importe une longue vidéo depuis Importer.")}
             <ul className="space-y-2">
               {raw.map((s) => (
                 <li key={s.id} className="card">
@@ -165,13 +165,18 @@ export function Library({ initial, view, extra }: { initial: LibraryState; view:
                         </button>
                       </>
                     )}
-                    <button className="btn-ghost" onClick={() => confirm(`Supprimer « ${s.title} », ses clips et ses fichiers ?`) && deleteSource(s.id)}>
+                    <button
+                      className="btn-ghost"
+                      onClick={() => confirm(`Supprimer « ${s.title} », ses clips et ses fichiers ?`) && deleteSource(s.id)}
+                    >
                       Supprimer
                     </button>
                   </div>
                   {(s.status === "downloading" || s.status === "analyzing") && <Bar progress={s.progress} />}
                   {s.error && <p className="mt-2 text-sm text-red-600">{s.error}</p>}
-                  {playing === s.id && <video className="mt-3 max-h-96 w-full rounded-xl bg-black" src={`/api/sources/${s.id}/video`} controls autoPlay />}
+                  {playing === s.id && (
+                    <video className="mt-3 max-h-96 w-full rounded-xl bg-black" src={`/api/sources/${s.id}/video`} controls autoPlay />
+                  )}
                 </li>
               ))}
             </ul>
@@ -180,7 +185,8 @@ export function Library({ initial, view, extra }: { initial: LibraryState; view:
 
         {view === "videos" && (
           <>
-            {clips.length + pending.length === 0 && empty("Aucune vidéo prête. Crée un fast clip, ou tire des clips d'une longue vidéo dans Découper.")}
+            {clips.length + pending.length === 0 &&
+              empty("Aucune vidéo prête. Crée un fast clip, ou tire des clips d'une longue vidéo importée.")}
             <ul className="grid gap-3 sm:grid-cols-2">
               {pending.map((s) => (
                 <li key={s.id} className="card">
@@ -219,7 +225,10 @@ export function Library({ initial, view, extra }: { initial: LibraryState; view:
                       <div className="flex flex-wrap gap-1.5">
                         <Badge status={c.status} progress={c.progress} />
                         {c.score != null && (
-                          <span className={`badge ${c.score >= 70 ? "text-emerald-600" : c.score >= 40 ? "text-violet-600" : "text-slate-500"}`} title="Note de viralité indicative, de 0 à 100">
+                          <span
+                            className={`badge ${c.score >= 70 ? "text-emerald-600" : c.score >= 40 ? "text-violet-600" : "text-slate-500"}`}
+                            title="Note de viralité indicative, de 0 à 100"
+                          >
                             ★ {c.score}
                           </span>
                         )}
@@ -274,7 +283,9 @@ export function Library({ initial, view, extra }: { initial: LibraryState; view:
                       </ConfirmButton>
                     )}
                   </div>
-                  {playing === c.id && <video className="mx-auto mt-3 max-h-96 rounded-xl bg-black" src={`/api/clips/${c.id}/video`} controls autoPlay />}
+                  {playing === c.id && (
+                    <video className="mx-auto mt-3 max-h-96 rounded-xl bg-black" src={`/api/clips/${c.id}/video`} controls autoPlay />
+                  )}
                 </li>
               ))}
             </ul>
@@ -285,7 +296,7 @@ export function Library({ initial, view, extra }: { initial: LibraryState; view:
   );
 }
 
-function UrlForm() {
+export function UrlForm() {
   const [state, action, pending] = useActionState(importUrl, {});
   return (
     <form action={action} className="card space-y-3">
@@ -293,12 +304,15 @@ function UrlForm() {
         Depuis une URL
       </label>
       <input id="url" name="url" type="url" required placeholder="https://www.youtube.com/watch?v=…" className="input" />
-      <p className="text-xs text-slate-500">YouTube, VOD Twitch, VOD Kick ou tout site supporté par yt-dlp. La vidéo est téléchargée et gardée dans ton espace.</p>
+      <p className="text-xs text-slate-500">
+        YouTube, VOD Twitch, VOD Kick ou tout site supporté par yt-dlp. La vidéo est téléchargée et gardée dans ton espace.
+      </p>
       {state.error && (
         <p role="alert" className="text-sm text-red-600">
           {state.error}
         </p>
       )}
+      {state.ok && <Imported />}
       <button className="btn" disabled={pending}>
         {pending ? "Envoi…" : "Importer"}
       </button>
@@ -306,17 +320,20 @@ function UrlForm() {
   );
 }
 
-function UploadForm() {
+export function UploadForm() {
   const input = useRef<HTMLInputElement>(null);
   const [percent, setPercent] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
 
   async function upload(file: File) {
     setError("");
+    setDone(false);
     setPercent(0);
     const result = await uploadVideo(file, false, setPercent);
     setPercent(null);
     if ("error" in result) return setError(result.error);
+    setDone(true);
     if (input.current) input.current.value = "";
   }
 
@@ -336,6 +353,7 @@ function UploadForm() {
       />
       <p className="text-xs text-slate-500">Formats : {VIDEO_EXT.join(", ")}. Les gros fichiers sont envoyés par morceaux.</p>
       {percent !== null && <p className="text-sm text-violet-600">Envoi… {percent} %</p>}
+      {done && <Imported />}
       {error && (
         <p role="alert" className="text-sm text-red-600">
           {error}
@@ -344,3 +362,13 @@ function UploadForm() {
     </div>
   );
 }
+
+const Imported = () => (
+  <p role="status" className="text-sm text-emerald-600">
+    Import lancé. Suis-le dans{" "}
+    <Link href="/app/sources" className="font-medium underline">
+      Mes sources
+    </Link>
+    .
+  </p>
+);
