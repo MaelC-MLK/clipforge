@@ -3,16 +3,28 @@
 import Link from "next/link";
 import { useState } from "react";
 import { PROVIDER_DOTS, type Provider } from "@/lib/publish";
-import { saveAutopilot } from "../../actions";
+import { deleteAutopilot, saveAutopilot } from "../../actions";
 
 export type Rule = { mode: "daily"; times: string[] } | { mode: "interval"; hours: number; from: number; to: number };
-type Pilot = { on: boolean; accountIds: string[]; rule: Rule; text: string };
+type Pilot = { id: string; name: string; on: boolean; accountIds: string[]; clipIds: string[]; rule: Rule; text: string };
+type Props = {
+  initial: Pilot | null;
+  label: string; // nom affiché si le pilote n'en a pas
+  accounts: { id: string; provider: Provider; name: string }[];
+  clips: { id: string; title: string; source: string }[]; // réserve : rendues, jamais publiées
+  reservedBy: Record<string, string>; // vidéos choisies par les autres pilotes
+  open?: boolean;
+  onSaved?: () => void;
+};
 
 /** Pilote automatique : une règle de sortie permanente, le worker vide la réserve tout seul (autopilot() dans worker/worker.py). */
-export function Autopilot(props: { initial: Pilot | null; accounts: { id: string; provider: Provider; name: string }[]; reserve: number; open?: boolean }) {
-  const { initial, accounts, reserve } = props;
+export function Autopilot(props: Props) {
+  const { initial, accounts, clips, reservedBy } = props;
   const [open, setOpen] = useState(Boolean(props.open));
-  const [selected, setSelected] = useState(initial?.accountIds ?? accounts.map((a) => a.id));
+  const [name, setName] = useState(initial?.name ?? "");
+  const [selected, setSelected] = useState(initial?.accountIds ?? (accounts.length === 1 ? [accounts[0].id] : []));
+  const [pick, setPick] = useState<"all" | "chosen">(initial?.clipIds.length ? "chosen" : "all");
+  const [chosen, setChosen] = useState(initial?.clipIds ?? []);
   const [mode, setMode] = useState<Rule["mode"]>(initial?.rule.mode ?? "daily");
   const [times, setTimes] = useState(initial?.rule.mode === "daily" ? initial.rule.times : ["12:00", "18:00"]);
   const [hours, setHours] = useState(initial?.rule.mode === "interval" ? initial.rule.hours : 6);
@@ -23,15 +35,25 @@ export function Autopilot(props: { initial: Pilot | null; accounts: { id: string
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ ok?: string; error?: string }>({});
 
+  // Même choix que le worker : les vidéos cochées, sinon toutes celles qu'aucun autre pilote ne s'est réservées.
+  const reserve = pick === "chosen" ? clips.filter((c) => chosen.includes(c.id)).length : clips.filter((c) => !reservedBy[c.id]).length;
   const perDay = mode === "daily" ? times.length : Math.floor((to - from) / (hours || 24)) + 1;
   const days = perDay ? Math.floor(reserve / perDay) : 0;
 
   async function save(nextOn: boolean) {
     setPending(true);
     const rule = mode === "daily" ? { mode, times } : { mode, hours, from, to };
-    const r = await saveAutopilot({ on: nextOn, accountIds: selected, rule, text });
+    const r = await saveAutopilot({ id: initial?.id, name, on: nextOn, accountIds: selected, clipIds: pick === "chosen" ? chosen : null, rule, text });
     if (!r.error) setOn(nextOn);
     setMessage(r);
+    setPending(false);
+    if (!r.error) props.onSaved?.();
+  }
+
+  async function remove() {
+    if (!initial || !confirm(`Supprimer « ${name || props.label} » ? Les publications déjà prévues restent dans le calendrier.`)) return;
+    setPending(true);
+    setMessage(await deleteAutopilot(initial.id));
     setPending(false);
   }
 
@@ -40,7 +62,9 @@ export function Autopilot(props: { initial: Pilot | null; accounts: { id: string
       <div className="flex flex-wrap items-center gap-3">
         <span className={`h-2.5 w-2.5 rounded-full ${on ? "animate-pulse bg-emerald-500" : "bg-slate-400"}`} aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <h2 className="font-semibold">Pilote automatique {on ? "activé" : "en pause"}</h2>
+          <h2 className="font-semibold">
+            {name || props.label} {on ? "activé" : "en pause"}
+          </h2>
           <p className="text-sm text-slate-500">
             {on
               ? `${perDay} sortie${perDay > 1 ? "s" : ""} par jour, la mieux notée de la réserve d'abord. Réserve : ${reserve} vidéo${reserve > 1 ? "s" : ""}, ${days === 0 ? "moins d'un jour de publications" : `de quoi tenir ${days} jour${days > 1 ? "s" : ""}`}.`
@@ -64,6 +88,12 @@ export function Autopilot(props: { initial: Pilot | null; accounts: { id: string
       {open && (
         <div className="grid gap-5 lg:grid-cols-2">
           <div className="space-y-4">
+            <div>
+              <label className="label" htmlFor={`pilotName-${props.label}`}>
+                Nom du pilote
+              </label>
+              <input id={`pilotName-${props.label}`} className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Ex. : TikTok gaming" />
+            </div>
             <div>
               <p className="label">Comptes</p>
               {accounts.length === 0 ? (
@@ -93,11 +123,58 @@ export function Autopilot(props: { initial: Pilot | null; accounts: { id: string
                 </div>
               )}
             </div>
+            <fieldset>
+              <legend className="label">Vidéos</legend>
+              <div className="flex rounded-xl border border-slate-900/10 bg-slate-900/5 p-1 text-sm">
+                {(
+                  [
+                    ["all", "Toutes les autres"],
+                    ["chosen", "Celles que je choisis"],
+                  ] as const
+                ).map(([v, label]) => (
+                  <button key={v} type="button" aria-pressed={pick === v} onClick={() => setPick(v)} className={`flex-1 rounded-lg px-3 py-1.5 transition ${pick === v ? "bg-violet-600 text-white" : "text-slate-500 hover:text-slate-900"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {pick === "all" ? (
+                <p className="mt-1 text-xs text-slate-500">Toutes les vidéos prêtes, sauf celles choisies pour un autre pilote.</p>
+              ) : clips.length === 0 ? (
+                <p className="mt-2 text-sm text-slate-500">Aucune vidéo prête jamais publiée pour l&apos;instant.</p>
+              ) : (
+                <>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {chosen.filter((id) => clips.some((c) => c.id === id)).length} sur {clips.length}. Les autres pilotes ne publieront pas ces vidéos.
+                  </p>
+                  <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto rounded-xl border border-slate-900/10 p-2">
+                    {clips.map((c) => (
+                      <li key={c.id}>
+                        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-sm hover:bg-slate-900/5">
+                          <input
+                            type="checkbox"
+                            className="h-5 w-5 shrink-0"
+                            checked={chosen.includes(c.id)}
+                            onChange={(e) => setChosen(e.target.checked ? [...chosen, c.id] : chosen.filter((id) => id !== c.id))}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate">{c.title}</span>
+                            <span className="block truncate text-xs text-slate-500">
+                              {c.source}
+                              {reservedBy[c.id] && <span className="text-amber-600"> · choisie pour {reservedBy[c.id]}</span>}
+                            </span>
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </fieldset>
             <div>
-              <label className="label" htmlFor="pilotText">
+              <label className="label" htmlFor={`pilotText-${props.label}`}>
                 Texte ajouté sous chaque légende (facultatif)
               </label>
-              <textarea id="pilotText" rows={2} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="@tachaine · lien en bio" className="input" />
+              <textarea id={`pilotText-${props.label}`} rows={2} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="@tachaine · lien en bio" className="input" />
               <p className="mt-1 text-xs text-slate-500">Les légendes viennent des textes proposés par Claude pour chaque clip, sinon de son titre.</p>
             </div>
           </div>
@@ -148,9 +225,16 @@ export function Autopilot(props: { initial: Pilot | null; accounts: { id: string
               Le calendrier est rempli 48 heures à l&apos;avance, toutes les 10 minutes. Un créneau déjà pris par une publication sur ces comptes est
               laissé tel quel, et une vidéo ne sort jamais deux fois.
             </p>
-            <button type="button" className="btn" disabled={pending} onClick={() => save(true)}>
-              {pending ? "Enregistrement…" : on ? "Enregistrer" : "Enregistrer et activer"}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn" disabled={pending} onClick={() => save(true)}>
+                {pending ? "Enregistrement…" : on ? "Enregistrer" : "Enregistrer et activer"}
+              </button>
+              {initial && (
+                <button type="button" className="btn-ghost text-red-600" disabled={pending} onClick={remove}>
+                  Supprimer ce pilote
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -165,5 +249,16 @@ export function Autopilot(props: { initial: Pilot | null; accounts: { id: string
         </p>
       )}
     </section>
+  );
+}
+
+/** Bouton « Ajouter un pilote » : un pilote par chaîne, chacun avec ses comptes et ses vidéos. */
+export function NewPilot(props: Omit<Props, "initial" | "open" | "onSaved"> & { first: boolean }) {
+  const [open, setOpen] = useState(props.first);
+  if (open) return <Autopilot {...props} initial={null} open onSaved={() => setOpen(false)} />;
+  return (
+    <button type="button" className="btn-ghost" onClick={() => setOpen(true)}>
+      + Ajouter un pilote
+    </button>
   );
 }

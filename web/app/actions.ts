@@ -839,12 +839,28 @@ export async function setBrandTemplate(id: string): Promise<FormState> {
   return { ok: template ? `« ${template.name} » s'applique désormais à chaque nouveau clip.` : "Plus de préréglage de marque." };
 }
 
+const MAX_PILOTS = 10;
+
 /** Règle du pilote automatique (voir autopilot() dans worker/worker.py). */
-export async function saveAutopilot(input: { on: boolean; accountIds: string[]; rule: unknown; text: string }): Promise<FormState> {
+export async function saveAutopilot(input: {
+  id?: string;
+  name: string;
+  on: boolean;
+  accountIds: string[];
+  clipIds: string[] | null; // null : toutes les vidéos non réservées
+  rule: unknown;
+  text: string;
+}): Promise<FormState & { id?: string }> {
   const user = await requireUser();
+  const existing = input.id ? await db.autopilot.findFirst({ where: { id: String(input.id), userId: user.id }, select: { id: true } }) : null;
+  if (input.id && !existing) return { error: "Pilote introuvable." };
+  if (!existing && (await db.autopilot.count({ where: { userId: user.id } })) >= MAX_PILOTS) return { error: `${MAX_PILOTS} pilotes au maximum.` };
   const ids = (Array.isArray(input.accountIds) ? input.accountIds : []).slice(0, 20).map(String);
   const accounts = await db.account.findMany({ where: { id: { in: ids }, userId: user.id }, select: { id: true } });
   if (input.on && accounts.length === 0) return { error: "Choisis au moins un compte." };
+  const picked = Array.isArray(input.clipIds) ? input.clipIds.slice(0, 500).map(String) : [];
+  const clips = picked.length ? await db.clip.findMany({ where: { id: { in: picked }, userId: user.id }, select: { id: true } }) : [];
+  if (Array.isArray(input.clipIds) && clips.length === 0) return { error: "Choisis au moins une vidéo, ou laisse le pilote prendre toutes les vidéos." };
   const r = (input.rule ?? {}) as Record<string, unknown>;
   let rule;
   if (r.mode === "interval") {
@@ -857,10 +873,28 @@ export async function saveAutopilot(input: { on: boolean; accountIds: string[]; 
     if (input.on && times.length === 0) return { error: "Ajoute au moins une heure de sortie." };
     rule = { mode: "daily", times: [...new Set(times)].sort() };
   }
-  const data = { on: Boolean(input.on), accountIds: accounts.map((a) => a.id), rule, text: String(input.text ?? "").trim().slice(0, 500) };
-  await db.autopilot.upsert({ where: { userId: user.id }, create: { userId: user.id, ...data }, update: data });
+  const data = {
+    name: String(input.name ?? "").trim().slice(0, 60),
+    on: Boolean(input.on),
+    accountIds: accounts.map((a) => a.id),
+    clipIds: clips.map((c) => c.id),
+    rule,
+    text: String(input.text ?? "").trim().slice(0, 500),
+  };
+  const pilot = existing
+    ? await db.autopilot.update({ where: { id: existing.id }, data, select: { id: true } })
+    : await db.autopilot.create({ data: { userId: user.id, ...data }, select: { id: true } });
   revalidatePath("/app/calendrier");
-  return { ok: data.on ? "Pilote automatique activé : il remplit les 48 prochaines heures, toutes les 10 minutes." : "Pilote automatique en pause." };
+  revalidatePath("/app/pilote");
+  return { id: pilot.id, ok: data.on ? "Pilote activé : il remplit les 48 prochaines heures, toutes les 10 minutes." : "Pilote en pause." };
+}
+
+export async function deleteAutopilot(id: string): Promise<FormState> {
+  const user = await requireUser();
+  await db.autopilot.deleteMany({ where: { id: String(id), userId: user.id } });
+  revalidatePath("/app/calendrier");
+  revalidatePath("/app/pilote");
+  return { ok: "Pilote supprimé." };
 }
 
 export async function setWeeklyDigest(on: boolean) {

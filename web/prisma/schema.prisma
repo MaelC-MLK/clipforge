@@ -13,7 +13,7 @@ model User {
   brandTemplateId  String? // template appliqué d'office aux nouveaux clips (préréglage de marque)
   weeklyDigest     Boolean          @default(true) // résumé de la semaine par email, le lundi matin
   digestAt         DateTime? // dernier résumé envoyé
-  autopilot        Autopilot?
+  autopilots       Autopilot[]
   purgeDays        Int? // supprime les fichiers des sources plus vieilles que ce nombre de jours ; vide = jamais
   resets           PasswordReset[]
   accounts         Account[]
@@ -278,14 +278,20 @@ model Recommendation {
 }
 
 // Pilote automatique : le worker remplit le calendrier des 48 prochaines heures avec les vidéos jamais publiées.
+// Un pilote par chaîne si besoin : chacun a ses comptes et, au choix, sa propre liste de vidéos.
 model Autopilot {
-  userId     String   @id
+  id         String   @id @default(cuid())
+  userId     String
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String   @default("")
   on         Boolean  @default(false)
   accountIds String[]
+  clipIds    String[] // vide : toutes les vidéos qu'aucun autre pilote ne s'est réservées
   rule       Json // SeriesRule de lib/publish.ts, heures de Paris
   text       String   @default("") // ajouté sous chaque légende
   createdAt  DateTime @default(now())
+
+  @@index([userId])
 }
 
 // Chaîne YouTube ou compte Twitch suivi : chaque nouvelle vidéo est importée, analysée et découpée par le worker.

@@ -1161,12 +1161,17 @@ def autopilot(conn):
             ).fetchone()
             if taken:
                 continue
+            # Vidéos choisies pour ce pilote, sinon toutes celles qu'aucun pilote ne s'est réservées (une autre chaîne).
+            if pilot["clipIds"]:
+                pick, args = "AND c.id = ANY(%s) ", [pilot["clipIds"]]
+            else:
+                pick, args = 'AND NOT EXISTS (SELECT 1 FROM "Autopilot" o WHERE o."userId" = c."userId" AND c.id = ANY(o."clipIds")) ', []
             clip = conn.execute(
                 'SELECT id, title, meta FROM "Clip" c WHERE "userId" = %s AND status = %s '
                 "AND (review IS NULL OR review = 'approved') "  # clip soumis à un client : seulement une fois approuvé
-                'AND NOT EXISTS (SELECT 1 FROM "Publication" p WHERE p."clipId" = c.id) '
+                'AND NOT EXISTS (SELECT 1 FROM "Publication" p WHERE p."clipId" = c.id) ' + pick +
                 """ORDER BY COALESCE(score, -1) DESC, "createdAt" LIMIT 1""",
-                [pilot["userId"], "rendered"],
+                [pilot["userId"], "rendered", *args],
             ).fetchone()
             if clip is None:  # réserve vide
                 break
@@ -1188,7 +1193,7 @@ def autopilot(conn):
                     'INSERT INTO "Job" (id, "userId", "clipId", type, payload, "runAt") VALUES (%s, %s, %s, %s, %s, %s)',
                     [uuid.uuid4().hex, pilot["userId"], clip["id"], "publish", Jsonb({"publicationId": publication}), slot],
                 )
-            print(f"Pilote {pilot['userId']} : clip {clip['id']} à {slot}.", flush=True)
+            print(f"Pilote {pilot['id']} : clip {clip['id']} à {slot}.", flush=True)
 
 
 def spaced(n: int) -> str:

@@ -21,7 +21,7 @@ export default async function CalendarPage() {
       select: { id: true, title: true, start: true, end: true, _count: { select: { publications: true } } },
     }),
     db.account.findMany({ where: { userId: user.id }, orderBy: { createdAt: "asc" } }),
-    db.autopilot.findUnique({ where: { userId: user.id }, select: { on: true } }),
+    db.autopilot.findFirst({ where: { userId: user.id, on: true }, select: { on: true } }),
   ]);
   const usable = accounts.flatMap((a) => (isProvider(a.provider) ? [{ id: a.id, provider: a.provider, name: a.name }] : []));
 

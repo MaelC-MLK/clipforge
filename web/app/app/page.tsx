@@ -45,16 +45,18 @@ export default async function HomePage() {
     }),
     db.account.count({ where: { userId: user.id } }),
   ]);
-  const [published, scheduled, candidates, pilot, cookies] = await Promise.all([
+  const [published, scheduled, candidates, pilots, cookies] = await Promise.all([
     db.publication.count({ where: { userId: user.id, status: "published" } }),
     db.publication.count({ where: { userId: user.id, status: "scheduled" } }),
     db.candidate.count({ where: { userId: user.id } }),
-    db.autopilot.findUnique({ where: { userId: user.id } }),
+    db.autopilot.findMany({ where: { userId: user.id, on: true }, select: { rule: true } }),
     isOwner(user) ? youtubeCookiesAlert() : null,
   ]);
-  // Pilote actif : nombre de jours avant que la réserve soit vide, au rythme de la règle.
-  const rule = (pilot?.on ? pilot.rule : null) as { mode?: string; times?: string[]; hours?: number; from?: number; to?: number } | null;
-  const perDay = !rule ? 0 : rule.mode === "interval" ? Math.floor(((rule.to ?? 0) - (rule.from ?? 0)) / (rule.hours || 24)) + 1 : (rule.times?.length ?? 0);
+  // Pilotes actifs : nombre de jours avant que la réserve soit vide, à leur rythme cumulé.
+  const perDay = pilots.reduce((n, p) => {
+    const rule = p.rule as { mode?: string; times?: string[]; hours?: number; from?: number; to?: number };
+    return n + (rule.mode === "interval" ? Math.floor(((rule.to ?? 0) - (rule.from ?? 0)) / (rule.hours || 24)) + 1 : (rule.times?.length ?? 0));
+  }, 0);
   const daysLeft = perDay ? Math.floor(ready / perDay) : null;
 
   const todo = [
