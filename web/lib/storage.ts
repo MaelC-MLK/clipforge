@@ -92,7 +92,7 @@ export async function listClips(userId: string, sourceId: string) {
   const clips = await db.clip.findMany({
     where: { userId, sourceId },
     orderBy: { createdAt: "desc" },
-    include: { jobs: { orderBy: { createdAt: "desc" }, take: 1 } },
+    include: { jobs: { orderBy: { createdAt: "desc" }, take: 1 }, _count: { select: { publications: true } } },
   });
   return clips.map((c) => ({
     id: c.id,
@@ -104,6 +104,7 @@ export async function listClips(userId: string, sourceId: string) {
     hasSrt: c.srtPath !== null,
     hasWords: Array.isArray(c.words) && c.words.length > 0,
     progress: c.jobs[0]?.progress ?? 0,
+    posts: c._count.publications,
   }));
 }
 

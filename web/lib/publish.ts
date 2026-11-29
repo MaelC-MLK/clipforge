@@ -38,3 +38,38 @@ export const DAILY_LIMITS: Record<Provider, number> = {
 /** Légende finale : texte suivi des hashtags. */
 export const caption = (t: PlatformText) =>
   [t.description.trim(), t.hashtags.map((h) => `#${h.replace(/^#+/, "").replace(/\s+/g, "")}`).join(" ")].filter(Boolean).join("\n\n");
+
+export type SeriesRule = { mode: "daily"; times: string[] } | { mode: "interval"; hours: number; from: number; to: number };
+
+/** Dates de sortie d'une série de `count` vidéos à partir de `start`, dans le fuseau de la machine qui calcule (le navigateur).
+ * daily : chaque jour aux heures données (« 12:00 », « 18:30 »). interval : toutes les `hours` heures, seulement entre `from` h et `to` h. */
+export function seriesSlots(start: Date, count: number, rule: SeriesRule): Date[] {
+  const slots: Date[] = [];
+  if (rule.mode === "daily") {
+    const times = rule.times
+      .map((t) => t.split(":").map(Number))
+      .filter(([h, m]) => h >= 0 && h < 24 && (m ?? 0) >= 0 && (m ?? 0) < 60)
+      .sort((a, b) => a[0] * 60 + (a[1] ?? 0) - (b[0] * 60 + (b[1] ?? 0)));
+    if (times.length === 0) return [];
+    for (let day = 0; slots.length < count; day++) {
+      for (const [h, m] of times) {
+        const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + day, h, m ?? 0);
+        if (d >= start && slots.length < count) slots.push(d);
+      }
+    }
+    return slots;
+  }
+  if (!(rule.hours > 0) || rule.from > rule.to) return [];
+  let cursor = new Date(start);
+  while (slots.length < count) {
+    const dayStart = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), rule.from);
+    const dayEnd = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), rule.to);
+    if (cursor < dayStart) cursor = dayStart;
+    else if (cursor > dayEnd) cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1, rule.from);
+    else {
+      slots.push(cursor);
+      cursor = new Date(cursor.getTime() + rule.hours * 3600 * 1000);
+    }
+  }
+  return slots;
+}

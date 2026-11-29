@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { PROVIDER_DOTS, PROVIDERS, type Provider, STATUS_LABELS } from "@/lib/publish";
-import { cancelPublication, retryPublication, updatePublication } from "../../actions";
+import { cancelPublication, retryPublication, schedulePublications, updatePublication } from "../../actions";
 import { localInput } from "../clips/[id]/publier/form";
+import { ConfirmButton } from "../confirm-button";
 
 type Item = {
   id: string;
@@ -21,30 +23,34 @@ type Item = {
   title: string;
   description: string;
 };
+type Reserve = { id: string; title: string; seconds: number; posts: number };
+type Account = { id: string; provider: Provider; name: string };
 
 const COLORS: Record<string, string> = {
-  scheduled: "text-zinc-300",
+  scheduled: "text-zinc-200",
   publishing: "text-violet-300",
   published: "text-emerald-400",
   draft_sent: "text-amber-300",
   failed: "text-red-400",
 };
-const DAYS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
+const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const time = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const duration = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
-export function Calendar({ items }: { items: Item[] }) {
+// eslint-disable-next-line @next/next/no-img-element -- miniature servie par notre route, pas d'optimisation utile
+const Thumb = ({ id, className }: { id: string; className: string }) => <img src={`/api/clips/${id}/thumb`} alt="" className={`bg-black object-cover ${className}`} />;
+
+export function Calendar({ items, reserve, accounts }: { items: Item[]; reserve: Reserve[]; accounts: Account[] }) {
   const router = useRouter();
   const [view, setView] = useState<"calendar" | "list">("calendar");
   // Dates et heures dépendent du fuseau du navigateur, inconnu du serveur : rien n'est affiché avant le montage.
   const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
   const [offset, setOffset] = useState(0); // mois affiché, par rapport au mois en cours
-  const today = new Date();
-  const month = mounted ? new Date(today.getFullYear(), today.getMonth() + offset, 1) : null;
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const [selected, setSelected] = useState<string | null>(null); // publication ouverte depuis la grille
-  const [editing, setEditing] = useState<{ id: string; when: string; title: string; description: string } | null>(null);
-  const selectedItem = items.find((p) => p.id === selected);
+  const [day, setDay] = useState<Date | null>(null); // jour ouvert dans le panneau
+  const [open, setOpen] = useState<string | null>(null); // publication dépliée
+  const [message, setMessage] = useState<{ ok?: string; error?: string }>({});
 
   useEffect(() => {
     // Les statuts changent côté worker : on relit la page régulièrement.
@@ -52,219 +58,441 @@ export function Calendar({ items }: { items: Item[] }) {
     return () => clearInterval(timer);
   }, [router]);
 
-  const time = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  if (!mounted) return <div className="card h-96 animate-pulse" />;
+
+  const today = startOfDay(new Date());
+  const month = new Date(today.getFullYear(), today.getMonth() + offset, 1);
+  const selectedDay = day ?? today;
+  const onDay = (d: Date) => items.filter((p) => sameDay(new Date(p.at), d)).sort((a, b) => a.at.localeCompare(b.at));
+  const inMonth = items.filter((p) => {
+    const d = new Date(p.at);
+    return d.getMonth() === month.getMonth() && d.getFullYear() === month.getFullYear();
+  });
+  const count = (...s: string[]) => inMonth.filter((p) => s.includes(p.status)).length;
+
+  // Grille du mois : commence un lundi, cinq ou six semaines.
+  const cells: Date[] = [];
+  const first = new Date(month);
+  first.setDate(1 - ((month.getDay() + 6) % 7));
+  for (let i = 0; i < 42; i++) cells.push(new Date(first.getFullYear(), first.getMonth(), first.getDate() + i));
+  while (cells.length > 35 && cells[cells.length - 7].getMonth() !== month.getMonth()) cells.splice(-7);
+
+  const done = (r: { ok?: string; error?: string }) => {
+    setMessage(r);
+    router.refresh();
+  };
 
   const row = (p: Item) => (
-    <li key={p.id} className="card space-y-1">
-      <div className="flex gap-3">
-        {/* eslint-disable-next-line @next/next/no-img-element -- miniature servie par notre route, pas d'optimisation utile */}
-        <img src={`/api/clips/${p.clipId}/thumb`} alt="" className="h-20 w-[2.8125rem] shrink-0 rounded-lg bg-black object-cover" />
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="min-w-0 truncate font-medium">{p.clipTitle}</p>
-            <span className={`badge ${COLORS[p.status] ?? ""}`}>{STATUS_LABELS[p.status] ?? p.status}</span>
-          </div>
-          <p className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400">
-            <span className={`h-2 w-2 rounded-full ${PROVIDER_DOTS[p.provider]}`} />
-            {PROVIDERS[p.provider]} · {p.account}
-          </p>
-          <p className="text-xs text-zinc-500">{new Date(p.at).toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" })}</p>
-        </div>
-      </div>
-      {p.status === "failed" && (
-        <p role="alert" className="text-sm text-red-400">
-          {p.error} Tu peux télécharger le clip et le publier à la main.
-        </p>
-      )}
-      {p.status === "draft_sent" && (
-        <p className="text-sm text-amber-300">
-          À finir dans l&apos;appli TikTok : ouvre la notification, {p.sound ? `ajoute le son « ${p.sound} »` : "vérifie la vidéo"} et publie.
-        </p>
-      )}
-      {p.status === "scheduled" && p.sound && <p className="text-xs text-zinc-500">Partira en brouillon TikTok, son à ajouter : « {p.sound} ».</p>}
-      {p.note && <p className="text-xs text-zinc-500">{p.note}</p>}
-      <div className="flex flex-wrap gap-2 pt-1">
-        {p.postUrl && (
-          <a className="btn-ghost" href={p.postUrl} target="_blank" rel="noreferrer">
-            Voir le post
-          </a>
-        )}
-        {p.status === "failed" && (
-          <>
-            <button className="btn-ghost" onClick={async () => { setMessage((await retryPublication(p.id)).ok ?? ""); router.refresh(); }}>
-              Réessayer
-            </button>
-            <a className="btn-ghost" href={`/api/clips/${p.clipId}/video?dl=1`}>
-              Télécharger le clip
-            </a>
-          </>
-        )}
-        {p.status === "scheduled" && (
-          <button
-            className="btn-ghost"
-            onClick={() => setEditing(editing?.id === p.id ? null : { id: p.id, when: localInput(new Date(p.at)), title: p.title, description: p.description })}
-          >
-            {editing?.id === p.id ? "Fermer" : "Modifier"}
-          </button>
-        )}
-        {p.status !== "publishing" && (
-          <button
-            className="btn-ghost"
-            onClick={async () => {
-              const online = p.status === "published" || p.status === "draft_sent";
-              const question = online
-                ? `Retirer ce post de Hooklip ? Il reste en ligne sur ${PROVIDERS[p.provider]} : supprime-le aussi là-bas si tu ne veux plus qu'il soit visible.`
-                : "Supprimer cette publication ?";
-              if (!confirm(question)) return;
-              await cancelPublication(p.id);
-              router.refresh();
-            }}
-          >
-            {p.status === "scheduled" ? "Annuler" : p.status === "failed" ? "Supprimer" : "Retirer de Hooklip"}
-          </button>
-        )}
-      </div>
-      {editing?.id === p.id && (
-        <div className="mt-2 space-y-3 border-t border-white/10 pt-3">
-          <div>
-            <label className="label" htmlFor={`when-${p.id}`}>
-              Date et heure de publication (ton fuseau horaire)
-            </label>
-            <input id={`when-${p.id}`} type="datetime-local" value={editing.when} onChange={(e) => setEditing({ ...editing, when: e.target.value })} className="input" />
-            <p className="mt-1 text-xs text-zinc-500">Une date passée publie tout de suite.</p>
-          </div>
-          {p.provider === "youtube" && (
-            <div>
-              <label className="label" htmlFor={`title-${p.id}`}>
-                Titre (100 caractères au plus)
-              </label>
-              <input id={`title-${p.id}`} maxLength={100} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} className="input" />
-            </div>
-          )}
-          <div>
-            <label className="label" htmlFor={`description-${p.id}`}>
-              {p.provider === "youtube" ? "Description" : "Légende"}
-            </label>
-            <textarea
-              id={`description-${p.id}`}
-              rows={4}
-              maxLength={p.provider === "youtube" ? 4000 : 2200}
-              value={editing.description}
-              onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-              className="input"
-            />
-          </div>
-          <button
-            className="btn"
-            disabled={!editing.when}
-            onClick={async () => {
-              const result = await updatePublication({ ...editing, when: new Date(editing.when).toISOString() });
-              setError(result.error ?? "");
-              setMessage(result.ok ?? "");
-              if (result.ok) setEditing(null);
-              router.refresh();
-            }}
-          >
-            Enregistrer
-          </button>
-        </div>
-      )}
-    </li>
+    <Publication key={p.id} p={p} open={open === p.id} onToggle={() => setOpen(open === p.id ? null : p.id)} onDone={done} />
   );
-
-  // Grille du mois : commence un lundi, six semaines au plus.
-  const cells: Date[] = [];
-  if (month) {
-    const first = new Date(month);
-    first.setDate(1 - ((month.getDay() + 6) % 7));
-    for (let i = 0; i < 42; i++) cells.push(new Date(first.getFullYear(), first.getMonth(), first.getDate() + i));
-    while (cells.length > 35 && cells[cells.length - 7].getMonth() !== month.getMonth()) cells.splice(-7);
-  }
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <button className={view === "calendar" ? "btn" : "btn-ghost"} onClick={() => setView("calendar")}>
-          Calendrier
-        </button>
-        <button className={view === "list" ? "btn" : "btn-ghost"} onClick={() => setView("list")}>
-          Liste
-        </button>
-        {message && (
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex rounded-xl border border-white/10 bg-white/5 p-1 text-sm">
+          {(["calendar", "list"] as const).map((v) => (
+            <button key={v} type="button" onClick={() => setView(v)} className={`rounded-lg px-3 py-1.5 transition ${view === v ? "bg-violet-600 text-white" : "text-zinc-400 hover:text-white"}`}>
+              {v === "calendar" ? "Calendrier" : "Liste"}
+            </button>
+          ))}
+        </div>
+        {view === "calendar" && (
+          <div className="flex flex-wrap gap-2 text-xs">
+            <span className="badge text-zinc-200">{count("scheduled", "publishing")} programmée{count("scheduled", "publishing") > 1 ? "s" : ""}</span>
+            <span className="badge text-emerald-400">{count("published")} publiée{count("published") > 1 ? "s" : ""}</span>
+            {count("failed") > 0 && <span className="badge text-red-400">{count("failed")} en échec</span>}
+            {count("draft_sent") > 0 && <span className="badge text-amber-300">{count("draft_sent")} brouillon{count("draft_sent") > 1 ? "s" : ""} TikTok</span>}
+          </div>
+        )}
+        {message.ok && (
           <span role="status" className="text-sm text-emerald-400">
-            {message}
+            {message.ok}
           </span>
         )}
-        {error && (
+        {message.error && (
           <span role="alert" className="text-sm text-red-400">
-            {error}
+            {message.error}
           </span>
         )}
       </div>
-      {items.length === 0 && <p className="text-sm text-zinc-500">Aucune publication. Ouvre un clip rendu et clique sur « Publier ».</p>}
 
-      {view === "calendar" && month && (
-        <div>
-          <div className="mb-2 flex items-center gap-3">
-            <button className="btn-ghost" aria-label="Mois précédent" onClick={() => setOffset(offset - 1)}>
-              ←
-            </button>
-            <h2 className="w-40 text-center font-medium capitalize">{month.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}</h2>
-            <button className="btn-ghost" aria-label="Mois suivant" onClick={() => setOffset(offset + 1)}>
-              →
-            </button>
-          </div>
-          <div className="grid grid-cols-7 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 text-xs">
-            {DAYS.map((d) => (
-              <div key={d} className="bg-[#0b0a14] p-2 text-center text-zinc-500">
-                {d}
-              </div>
-            ))}
-            {cells.map((day) => (
-              <div key={day.toISOString()} className={`min-h-24 bg-[#0b0a14] p-1.5 ${day.getMonth() === month.getMonth() ? "" : "opacity-40"}`}>
-                <div className={sameDay(day, new Date()) ? "font-bold text-violet-400" : "text-zinc-500"}>{day.getDate()}</div>
-                {items
-                  .filter((p) => sameDay(new Date(p.at), day))
-                  .sort((a, b) => a.at.localeCompare(b.at))
-                  .map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      className={`mt-1 flex w-full items-center gap-1.5 rounded-md p-0.5 text-left hover:bg-white/10 ${selected === p.id ? "bg-white/10 ring-1 ring-violet-400/60" : ""}`}
-                      title={`${p.clipTitle} · ${PROVIDERS[p.provider]} · ${p.account} · ${STATUS_LABELS[p.status] ?? p.status}`}
-                      onClick={() => setSelected(selected === p.id ? null : p.id)}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- miniature servie par notre route, pas d'optimisation utile */}
-                      <img src={`/api/clips/${p.clipId}/thumb`} alt="" className="hidden h-9 w-5 shrink-0 rounded-sm bg-black object-cover sm:block" />
-                      <span className="min-w-0 flex-1">
-                        <span className={`flex items-center gap-1 font-medium ${COLORS[p.status] ?? ""}`}>
-                          <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${PROVIDER_DOTS[p.provider]}`} />
-                          {time(p.at)}
-                        </span>
-                        <span className="block truncate text-zinc-400">{p.clipTitle}</span>
+      {view === "list" &&
+        (items.length === 0 ? (
+          <p className="card text-sm text-zinc-400">Aucune publication. Passe par le calendrier ou ouvre une vidéo prête et clique sur « Publier ».</p>
+        ) : (
+          <ul className="space-y-2">{items.map(row)}</ul>
+        ))}
+
+      {view === "calendar" && (
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="card !p-3 sm:!p-4">
+            <div className="mb-3 flex items-center gap-2">
+              <h2 className="flex-1 text-lg font-semibold capitalize">{month.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}</h2>
+              {offset !== 0 && (
+                <button
+                  type="button"
+                  className="btn-ghost !px-3 !py-1.5 text-sm"
+                  onClick={() => {
+                    setOffset(0);
+                    setDay(today);
+                  }}
+                >
+                  Aujourd&apos;hui
+                </button>
+              )}
+              <button type="button" className="btn-ghost !px-3 !py-1.5" aria-label="Mois précédent" onClick={() => setOffset(offset - 1)}>
+                ←
+              </button>
+              <button type="button" className="btn-ghost !px-3 !py-1.5" aria-label="Mois suivant" onClick={() => setOffset(offset + 1)}>
+                →
+              </button>
+            </div>
+            <div className="grid grid-cols-7 gap-1 text-xs">
+              {DAYS.map((d) => (
+                <div key={d} className="pb-1 text-center font-medium uppercase tracking-wide text-zinc-500">
+                  {d}
+                </div>
+              ))}
+              {cells.map((d) => {
+                const list = onDay(d);
+                const isToday = sameDay(d, today);
+                const isSelected = sameDay(d, selectedDay);
+                const outside = d.getMonth() !== month.getMonth();
+                const past = d < today;
+                return (
+                  <button
+                    key={d.toISOString()}
+                    type="button"
+                    onClick={() => {
+                      setDay(d);
+                      setOpen(null);
+                    }}
+                    aria-label={d.toLocaleDateString("fr-FR", { dateStyle: "full" })}
+                    aria-pressed={isSelected}
+                    className={`group relative flex min-h-16 flex-col rounded-xl border p-1 text-left transition sm:min-h-28 sm:p-1.5 ${
+                      isSelected ? "border-violet-400/70 bg-violet-500/10" : "border-white/5 hover:border-white/20 hover:bg-white/[0.04]"
+                    } ${past ? "bg-black/20" : "bg-white/[0.02]"} ${outside ? "opacity-40" : ""}`}
+                  >
+                    <span className="flex items-center justify-between">
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${
+                          isToday ? "bg-gradient-to-br from-violet-600 to-blue-600 font-bold text-white" : past ? "text-zinc-600" : "text-zinc-300"
+                        }`}
+                      >
+                        {d.getDate()}
                       </span>
-                    </button>
-                  ))}
-              </div>
-            ))}
+                      {!past && <span className="hidden text-base leading-none text-violet-300 opacity-0 transition group-hover:opacity-100 sm:inline">+</span>}
+                    </span>
+                    {/* Téléphone : une pastille par publication. Plus large : heure et titre. */}
+                    <span className="mt-1 flex flex-wrap gap-0.5 sm:hidden">
+                      {list.map((p) => (
+                        <span key={p.id} className={`h-1.5 w-1.5 rounded-full ${PROVIDER_DOTS[p.provider]}`} />
+                      ))}
+                    </span>
+                    <span className="mt-1 hidden w-full space-y-0.5 sm:block">
+                      {list.slice(0, 3).map((p) => (
+                        <span key={p.id} className="flex items-center gap-1 overflow-hidden rounded-md bg-white/5 py-0.5 pr-1">
+                          <span className={`h-4 w-0.5 shrink-0 rounded-full ${PROVIDER_DOTS[p.provider]}`} />
+                          <span className={`shrink-0 font-medium ${COLORS[p.status] ?? ""}`}>{time(p.at)}</span>
+                          <span className="truncate text-zinc-400">{p.clipTitle}</span>
+                        </span>
+                      ))}
+                      {list.length > 3 && <span className="block pl-1 text-zinc-500">+{list.length - 3} autre{list.length > 4 ? "s" : ""}</span>}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
+              {(Object.keys(PROVIDERS) as Provider[]).map((p) => (
+                <span key={p} className="flex items-center gap-1.5">
+                  <span className={`h-2 w-2 rounded-full ${PROVIDER_DOTS[p]}`} />
+                  {PROVIDERS[p]}
+                </span>
+              ))}
+              <span className="text-emerald-400">Heure verte : publié</span>
+              <span className="text-amber-300">jaune : brouillon TikTok</span>
+              <span className="text-red-400">rouge : échec</span>
+            </div>
           </div>
-          <p className="mt-2 text-xs text-zinc-500">Heure en gris : en attente. Vert : publié. Jaune : brouillon TikTok à finir. Rouge : échec. Pastille : rouge YouTube, bleue TikTok, rose Instagram, blanche X. Clique sur une publication pour la modifier ou l&apos;annuler.</p>
+
+          <aside className="grid items-start gap-4 md:grid-cols-2 xl:sticky xl:top-6 xl:grid-cols-1">
+            <section className="card space-y-3">
+              <h2 className="font-semibold capitalize">{selectedDay.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</h2>
+              {onDay(selectedDay).length === 0 ? (
+                <p className="text-sm text-zinc-500">Rien de prévu ce jour-là.</p>
+              ) : (
+                <ul className="space-y-2">{onDay(selectedDay).map(row)}</ul>
+              )}
+            </section>
+            {selectedDay >= today && <Planner key={selectedDay.toISOString()} day={selectedDay} reserve={reserve} accounts={accounts} onDone={done} />}
+          </aside>
         </div>
       )}
 
-      {view === "calendar" && mounted && selectedItem && (
-        <div>
-          <h2 className="mb-2 font-medium">Publication sélectionnée</h2>
-          <ul className="space-y-2">{row(selectedItem)}</ul>
-        </div>
-      )}
-      {view === "list" && mounted && <ul className="space-y-2">{items.map(row)}</ul>}
-      {view === "calendar" && mounted && items.some((p) => p.status === "failed" || p.status === "draft_sent") && (
-        <div>
-          <h2 className="mb-2 font-medium">À traiter</h2>
-          <ul className="space-y-2">{items.filter((p) => p.id !== selected && (p.status === "failed" || p.status === "draft_sent")).map(row)}</ul>
-        </div>
+      {view === "calendar" && items.some((p) => p.status === "failed" || p.status === "draft_sent") && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">À traiter</h2>
+          <ul className="grid gap-2 md:grid-cols-2">{items.filter((p) => p.status === "failed" || p.status === "draft_sent").map(row)}</ul>
+        </section>
       )}
     </div>
+  );
+}
+
+/** Programmer une vidéo de la réserve sur le jour choisi. */
+function Planner({ day, reserve, accounts, onDone }: { day: Date; reserve: Reserve[]; accounts: Account[]; onDone: (r: { ok?: string; error?: string }) => void }) {
+  const isToday = sameDay(day, new Date());
+  const [clip, setClip] = useState<Reserve | null>(null);
+  // Aujourd'hui : l'heure pleine suivante. Un autre jour : 18 h, une heure de grande écoute.
+  const [hour, setHour] = useState(() => (isToday ? `${String(Math.min(new Date().getHours() + 1, 23)).padStart(2, "0")}:00` : "18:00"));
+  const [selected, setSelected] = useState<string[]>(() => accounts.map((a) => a.id));
+  const [text, setText] = useState("");
+  const [pending, setPending] = useState(false);
+
+  const when = () => {
+    const [h, m] = hour.split(":").map(Number);
+    return new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m);
+  };
+
+  return (
+    <section className="card space-y-4">
+      <h2 className="font-semibold">Programmer une vidéo ce jour</h2>
+      {reserve.length === 0 ? (
+        <p className="text-sm text-zinc-400">
+          Aucune vidéo prête.{" "}
+          <Link href="/app/fast" className="text-violet-300 hover:underline">
+            Crée un fast clip
+          </Link>{" "}
+          ou tire des clips d&apos;une longue vidéo.
+        </p>
+      ) : (
+        <>
+          <div>
+            <p className="label">Vidéo de ta réserve</p>
+            <div className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto pr-1">
+              {reserve.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  title={c.title}
+                  onClick={() => {
+                    setClip(c);
+                    if (!text || text === clip?.title) setText(c.title);
+                  }}
+                  className={`relative overflow-hidden rounded-lg text-left ring-2 transition ${clip?.id === c.id ? "ring-violet-400" : "ring-transparent hover:ring-white/30"}`}
+                >
+                  <Thumb id={c.id} className="aspect-[9/16] w-full" />
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-1 pt-4 text-[10px] leading-tight">
+                    <span className="line-clamp-2">{c.title}</span>
+                    <span className="text-zinc-400">{duration(c.seconds)}</span>
+                  </span>
+                  {c.posts > 0 && <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[10px] text-zinc-300">déjà publiée</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {clip && (
+            <>
+              <div className="grid grid-cols-[auto_1fr] items-end gap-3">
+                <div>
+                  <label className="label" htmlFor="planHour">
+                    Heure
+                  </label>
+                  <input id="planHour" type="time" value={hour} onChange={(e) => setHour(e.target.value)} className="input" />
+                </div>
+                <p className="pb-2 text-xs text-zinc-500">Heure de ton fuseau. Une heure passée publie tout de suite.</p>
+              </div>
+
+              <div>
+                <p className="label">Comptes</p>
+                {accounts.length === 0 ? (
+                  <p className="text-sm text-zinc-400">
+                    Aucun réseau connecté.{" "}
+                    <Link href="/app/reseaux" className="text-violet-300 hover:underline">
+                      Connecter un réseau
+                    </Link>
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {accounts.map((a) => {
+                      const on = selected.includes(a.id);
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => setSelected(on ? selected.filter((id) => id !== a.id) : [...selected, a.id])}
+                          className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition ${on ? "border-violet-400/60 bg-violet-500/15 text-white" : "border-white/10 text-zinc-400"}`}
+                        >
+                          <span className={`h-2 w-2 rounded-full ${PROVIDER_DOTS[a.provider]}`} />
+                          {a.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="label" htmlFor="planText">
+                  Texte du post (le même partout)
+                </label>
+                <textarea id="planText" rows={3} maxLength={2200} value={text} onChange={(e) => setText(e.target.value)} className="input" />
+                <p className="mt-1 text-xs text-zinc-500">Titre YouTube : le nom de la vidéo. Sur X, coupé à 280 caractères.</p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={pending || selected.length === 0 || !hour}
+                  onClick={async () => {
+                    setPending(true);
+                    const r = await schedulePublications({
+                      clipId: clip.id,
+                      accountIds: selected,
+                      when: when().toISOString(),
+                      texts: { tiktok: text, instagram: text, youtubeTitle: clip.title, youtubeDescription: text, x: text.slice(0, 280) },
+                      tiktokSound: "",
+                    });
+                    setPending(false);
+                    onDone(r);
+                    if (r.ok) setClip(null);
+                  }}
+                >
+                  {pending ? "Envoi…" : `Programmer à ${hour}`}
+                </button>
+                <Link href={`/app/clips/${clip.id}/publier?quand=${encodeURIComponent(when().toISOString())}`} className="text-sm text-violet-300 hover:underline">
+                  Textes par réseau et Claude →
+                </Link>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Une publication : résumé cliquable, détails et actions une fois dépliée. */
+function Publication({ p, open, onToggle, onDone }: { p: Item; open: boolean; onToggle: () => void; onDone: (r: { ok?: string; error?: string }) => void }) {
+  const [editing, setEditing] = useState<{ id: string; when: string; title: string; description: string } | null>(null);
+  const online = p.status === "published" || p.status === "draft_sent";
+
+  return (
+    <li className={`overflow-hidden rounded-xl border transition ${open ? "border-violet-400/40 bg-white/[0.04]" : "border-white/10 bg-white/[0.02]"}`}>
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 p-2 text-left hover:bg-white/[0.03]">
+        <Thumb id={p.clipId} className="h-14 w-8 shrink-0 rounded-md" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{p.clipTitle}</span>
+          <span className="flex items-center gap-1.5 text-xs text-zinc-400">
+            <span className={`h-2 w-2 shrink-0 rounded-full ${PROVIDER_DOTS[p.provider]}`} />
+            <span className="truncate">{p.account}</span>
+          </span>
+          <span className="text-xs text-zinc-500">{new Date(p.at).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+        </span>
+        <span className={`badge shrink-0 ${COLORS[p.status] ?? ""}`}>{STATUS_LABELS[p.status] ?? p.status}</span>
+      </button>
+
+      {open && (
+        <div className="space-y-2 border-t border-white/10 p-3">
+          {p.status === "failed" && (
+            <p role="alert" className="text-sm text-red-400">
+              {p.error} Tu peux télécharger le clip et le publier à la main.
+            </p>
+          )}
+          {p.status === "draft_sent" && (
+            <p className="text-sm text-amber-300">
+              À finir dans l&apos;appli TikTok : ouvre la notification, {p.sound ? `ajoute le son « ${p.sound} »` : "vérifie la vidéo"} et publie.
+            </p>
+          )}
+          {p.status === "scheduled" && p.sound && <p className="text-xs text-zinc-500">Partira en brouillon TikTok, son à ajouter : « {p.sound} ».</p>}
+          {p.note && <p className="text-xs text-zinc-500">{p.note}</p>}
+          {p.description && !editing && <p className="line-clamp-3 whitespace-pre-line text-xs text-zinc-400">{p.description}</p>}
+          <div className="flex flex-wrap gap-2">
+            {p.postUrl && (
+              <a className="btn-ghost" href={p.postUrl} target="_blank" rel="noreferrer">
+                Voir le post
+              </a>
+            )}
+            {p.status === "failed" && (
+              <>
+                <button type="button" className="btn-ghost" onClick={async () => onDone(await retryPublication(p.id))}>
+                  Réessayer
+                </button>
+                <a className="btn-ghost" href={`/api/clips/${p.clipId}/video?dl=1`}>
+                  Télécharger
+                </a>
+              </>
+            )}
+            {p.status === "scheduled" && (
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => setEditing(editing ? null : { id: p.id, when: localInput(new Date(p.at)), title: p.title, description: p.description })}
+              >
+                {editing ? "Fermer" : "Modifier"}
+              </button>
+            )}
+            {p.status !== "publishing" && (
+              <ConfirmButton
+                confirm={online ? `Reste en ligne sur ${PROVIDERS[p.provider]}. Retirer ?` : "Confirmer ?"}
+                onConfirm={async () => {
+                  await cancelPublication(p.id);
+                  onDone({ ok: p.status === "scheduled" ? "Publication annulée." : "Publication retirée de Hooklip." });
+                }}
+              >
+                {p.status === "scheduled" ? "Annuler" : online ? "Retirer de Hooklip" : "Supprimer"}
+              </ConfirmButton>
+            )}
+          </div>
+          {editing && (
+            <div className="space-y-3 border-t border-white/10 pt-3">
+              <div>
+                <label className="label" htmlFor={`when-${p.id}`}>
+                  Date et heure (ton fuseau horaire)
+                </label>
+                <input id={`when-${p.id}`} type="datetime-local" value={editing.when} onChange={(e) => setEditing({ ...editing, when: e.target.value })} className="input" />
+              </div>
+              {p.provider === "youtube" && (
+                <div>
+                  <label className="label" htmlFor={`title-${p.id}`}>
+                    Titre (100 caractères au plus)
+                  </label>
+                  <input id={`title-${p.id}`} maxLength={100} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} className="input" />
+                </div>
+              )}
+              <div>
+                <label className="label" htmlFor={`description-${p.id}`}>
+                  {p.provider === "youtube" ? "Description" : "Légende"}
+                </label>
+                <textarea
+                  id={`description-${p.id}`}
+                  rows={4}
+                  maxLength={p.provider === "youtube" ? 4000 : p.provider === "x" ? 280 : 2200}
+                  value={editing.description}
+                  onChange={(e) => setEditing({ ...editing, description: e.target.value })}
+                  className="input"
+                />
+              </div>
+              <button
+                type="button"
+                className="btn"
+                disabled={!editing.when}
+                onClick={async () => {
+                  const r = await updatePublication({ ...editing, when: new Date(editing.when).toISOString() });
+                  if (r.ok) setEditing(null);
+                  onDone(r);
+                }}
+              >
+                Enregistrer
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </li>
   );
 }

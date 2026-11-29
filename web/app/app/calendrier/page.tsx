@@ -5,17 +5,34 @@ import { Calendar } from "./calendar";
 
 export default async function CalendarPage() {
   const user = await requireUser();
-  const rows = await db.publication.findMany({
-    where: { userId: user.id },
-    orderBy: { scheduledAt: "desc" },
-    take: 500,
-    include: { clip: { select: { title: true } }, account: { select: { name: true, provider: true } } },
-  });
+  const [rows, clips, accounts] = await Promise.all([
+    db.publication.findMany({
+      where: { userId: user.id },
+      orderBy: { scheduledAt: "desc" },
+      take: 500,
+      include: { clip: { select: { title: true } }, account: { select: { name: true, provider: true } } },
+    }),
+    // Réserve : les vidéos rendues, celles jamais programmées d'abord.
+    db.clip.findMany({
+      where: { userId: user.id, status: "rendered" },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: { id: true, title: true, start: true, end: true, _count: { select: { publications: true } } },
+    }),
+    db.account.findMany({ where: { userId: user.id }, orderBy: { createdAt: "asc" } }),
+  ]);
 
   return (
-    <div className="space-y-4">
-      <h1 className="page-title">Calendrier des publications</h1>
+    <div className="space-y-5">
+      <div>
+        <h1 className="page-title">Calendrier</h1>
+        <p className="mt-1 text-sm text-zinc-400">Clique sur un jour pour voir ses publications ou y programmer une vidéo de ta réserve.</p>
+      </div>
       <Calendar
+        reserve={clips
+          .map((c) => ({ id: c.id, title: c.title, seconds: c.end - c.start, posts: c._count.publications }))
+          .sort((a, b) => Number(a.posts > 0) - Number(b.posts > 0))}
+        accounts={accounts.flatMap((a) => (isProvider(a.provider) ? [{ id: a.id, provider: a.provider, name: a.name }] : []))}
         items={rows.flatMap((p) =>
           isProvider(p.account.provider)
             ? [

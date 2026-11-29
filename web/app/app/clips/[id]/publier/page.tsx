@@ -7,9 +7,10 @@ import { Cover } from "./cover";
 import { PublishForm } from "./form";
 import { Waiting } from "./waiting";
 
-export default async function PublishPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PublishPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ quand?: string }> }) {
   const user = await requireUser();
   const { id } = await params;
+  const { quand } = await searchParams; // date choisie depuis le calendrier
   const clip = await db.clip.findFirst({ where: { id, userId: user.id } });
   if (!clip) notFound();
   // Arrivée depuis « Publier tel quel » : le rendu est encore en cours.
@@ -40,6 +41,7 @@ export default async function PublishPage({ params }: { params: Promise<{ id: st
           clipId={clip.id}
           clipTitle={clip.title}
           initialMeta={(clip.meta as ClipMeta | null) ?? null}
+          initialWhen={quand}
           accounts={accounts.flatMap((a) => (isProvider(a.provider) ? [{ id: a.id, provider: a.provider, name: a.name }] : []))}
         />
       </div>

@@ -434,6 +434,32 @@ export async function cancelPublication(id: string) {
   await db.publication.deleteMany({ where: { id, userId: user.id, status: { not: "publishing" } } });
 }
 
+/** Programme une série de clips, un créneau chacun, sur les mêmes comptes. Titre = nom du clip, `text` ajouté dessous. */
+export async function scheduleSeries(input: { items: { clipId: string; when: string }[]; accountIds: string[]; text: string }): Promise<FormState> {
+  const user = await requireUser();
+  const items = (Array.isArray(input.items) ? input.items : []).slice(0, 100);
+  if (items.length === 0) return { error: "Choisis au moins une vidéo." };
+  const clips = await db.clip.findMany({ where: { userId: user.id, id: { in: items.map((i) => String(i.clipId)) } }, select: { id: true, title: true } });
+  const extra = String(input.text ?? "").trim().slice(0, 1500);
+  let done = 0;
+  for (const item of items) {
+    const clip = clips.find((c) => c.id === String(item.clipId));
+    if (!clip) continue;
+    const body = [clip.title, extra].filter(Boolean).join("\n\n");
+    const r = await schedulePublications({
+      clipId: clip.id,
+      accountIds: input.accountIds,
+      when: String(item.when),
+      texts: { tiktok: body, instagram: body, youtubeTitle: clip.title, youtubeDescription: extra, x: body.slice(0, 280) },
+      tiktokSound: "",
+    });
+    // Un refus (plafond du réseau, clip pas rendu) arrête la série : les vidéos déjà programmées restent.
+    if (r.error) return { error: `${done} vidéo(s) programmée(s), puis arrêt sur « ${clip.title} » : ${r.error}` };
+    done++;
+  }
+  return { ok: `${done} vidéo${done > 1 ? "s" : ""} programmée${done > 1 ? "s" : ""}. Tout est dans le Calendrier.` };
+}
+
 /** Modifie une publication encore en attente : date et textes. Le job de la file est décalé à la nouvelle date. */
 export async function updatePublication(input: { id: string; when: string; title: string; description: string }): Promise<FormState> {
   const user = await requireUser();
@@ -455,7 +481,7 @@ export async function updatePublication(input: { id: string; when: string; title
     data: {
       scheduledAt,
       title: youtube ? text(input.title, 100) || publication.title : "",
-      description: text(input.description, youtube ? 4000 : 2200),
+      description: text(input.description, youtube ? 4000 : publication.account.provider === "x" ? 280 : 2200),
     },
   });
   if (!count) return { error: "Cette publication n'est plus en attente : elle ne peut plus être modifiée." };

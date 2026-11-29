@@ -17,6 +17,7 @@ export function PublishForm(props: {
   clipId: string;
   clipTitle: string;
   initialMeta: ClipMeta | null;
+  initialWhen?: string;
   accounts: { id: string; provider: Provider; name: string }[];
 }) {
   const [meta, setMeta] = useState(props.initialMeta);
@@ -33,7 +34,10 @@ export function PublishForm(props: {
   const [sound, setSound] = useState("");
   const [kids, setKids] = useState(false);
   // Calculée au montage seulement : pas d'heure différente entre le serveur et le navigateur.
-  const [when, setWhen] = useState(() => localInput(new Date(Date.now() + 3600 * 1000)));
+  const [when, setWhen] = useState(() => {
+    const asked = props.initialWhen ? new Date(props.initialWhen) : null;
+    return localInput(asked && !Number.isNaN(asked.getTime()) ? asked : new Date(Date.now() + 3600 * 1000));
+  });
   const [message, setMessage] = useState<{ error?: string; ok?: string }>({});
   const [pending, setPending] = useState("");
 

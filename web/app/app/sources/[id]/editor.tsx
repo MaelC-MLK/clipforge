@@ -7,6 +7,8 @@ import type { SourceState } from "@/lib/storage";
 import { MAX_CLIP_SECONDS, MUSIC_EXT } from "@/lib/upload";
 import { HookStyleFields } from "../../hook-style";
 import { Moments } from "./moments";
+import { Series } from "./series";
+import type { Provider } from "@/lib/publish";
 import { ConfirmButton } from "../../confirm-button";
 import { cancelRenders, createClip, createClipsBatch, deleteClip, deleteMusic, deleteTemplate, getClipWords, rerenderClips, saveTemplate, splitSource } from "../../../actions";
 
@@ -284,7 +286,9 @@ export function Editor({
   musicFiles,
   sources,
   templates,
+  accounts,
 }: {
+  accounts: { id: string; provider: Provider; name: string }[];
   purged: boolean;
   sourceId: string;
   duration: number;
@@ -376,6 +380,10 @@ export function Editor({
 
   return (
     <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+      {/* Toute la largeur, en haut : visible dès que les parties sont rendues. */}
+      <div className="lg:col-span-2 empty:hidden">
+        <Series clips={clips} accounts={accounts} />
+      </div>
       {purged && (
         <p className="card h-fit text-sm text-zinc-300">
           La vidéo d&apos;origine a été supprimée automatiquement (réglage « Supprimer les fichiers des sources » dans Compte). Les clips déjà rendus

@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { usesSubscription } from "@/lib/claude";
 import { estimateAnalysisUsd, monthSpentUsd } from "@/lib/cost";
 import { sanitizeEdit } from "@/lib/edit";
+import { isProvider } from "@/lib/publish";
 import { listMusic, listReadySources, listTemplates, sourceState } from "@/lib/storage";
 import { Editor } from "./editor";
 
@@ -30,6 +31,9 @@ export default async function SourcePage({ params }: { params: Promise<{ id: str
         budgetLeftUsd={Math.max(user.monthlyBudgetUsd - (await monthSpentUsd(user.id)), 0)}
         musicFiles={await listMusic(user.id)}
         sources={(await listReadySources(user.id)).filter((s) => s.id !== source.id)}
+        accounts={(await db.account.findMany({ where: { userId: user.id }, orderBy: { createdAt: "asc" } })).flatMap((a) =>
+          isProvider(a.provider) ? [{ id: a.id, provider: a.provider, name: a.name }] : [],
+        )}
         templates={(await listTemplates(user.id)).map((t) => ({ id: t.id, name: t.name, edit: sanitizeEdit(t.edit) }))}
       />
     </div>
