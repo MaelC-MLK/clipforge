@@ -13,7 +13,7 @@ export function ConfirmButton({ children, confirm = "Confirmer ?", onConfirm, cl
   return (
     <button
       type="button"
-      className={`${className} ${armed ? "!border-red-500/60 !text-red-300" : ""}`}
+      className={`${className} ${armed ? "!border-red-500/60 !text-red-600" : ""}`}
       onClick={() => {
         if (!armed) return setArmed(true);
         setArmed(false);

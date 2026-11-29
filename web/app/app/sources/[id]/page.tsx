@@ -17,7 +17,7 @@ export default async function SourcePage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="space-y-4">
-      <Link href="/app/sources" className="text-sm text-zinc-400 hover:text-zinc-200">
+      <Link href="/app/sources" className="text-sm text-slate-500 hover:text-slate-700">
         ← Découper
       </Link>
       <h1 className="page-title truncate">{source.title}</h1>

@@ -12,18 +12,18 @@ export default async function LoginPage() {
           Hook<span className="gradient-text">lip</span>
         </Link>
         <h1 className="mt-6 text-2xl font-bold">Connexion</h1>
-        <p className="mt-1 text-sm text-zinc-400">Content de te revoir.</p>
+        <p className="mt-1 text-sm text-slate-500">Content de te revoir.</p>
         <AuthForm mode="login" />
         {signupsOpen() && (
-          <p className="mt-6 text-sm text-zinc-400">
+          <p className="mt-6 text-sm text-slate-500">
             Pas encore de compte ?{" "}
-            <Link href="/inscription" className="font-medium text-violet-300 hover:text-violet-200">
+            <Link href="/inscription" className="font-medium text-violet-600 hover:text-violet-700">
               Créer un compte
             </Link>
           </p>
         )}
-        <p className="mt-2 text-sm text-zinc-400">
-          <Link href="/mot-de-passe-oublie" className="font-medium text-violet-300 hover:text-violet-200">
+        <p className="mt-2 text-sm text-slate-500">
+          <Link href="/mot-de-passe-oublie" className="font-medium text-violet-600 hover:text-violet-700">
             Mot de passe oublié ?
           </Link>
         </p>

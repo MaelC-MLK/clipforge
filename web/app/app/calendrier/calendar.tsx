@@ -27,11 +27,11 @@ type Reserve = { id: string; title: string; seconds: number; posts: number };
 type Account = { id: string; provider: Provider; name: string };
 
 const COLORS: Record<string, string> = {
-  scheduled: "text-zinc-200",
-  publishing: "text-violet-300",
-  published: "text-emerald-400",
-  draft_sent: "text-amber-300",
-  failed: "text-red-400",
+  scheduled: "text-slate-700",
+  publishing: "text-violet-600",
+  published: "text-emerald-600",
+  draft_sent: "text-amber-600",
+  failed: "text-red-600",
 };
 const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -89,28 +89,28 @@ export function Calendar({ items, reserve, accounts }: { items: Item[]; reserve:
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex rounded-xl border border-white/10 bg-white/5 p-1 text-sm">
+        <div className="flex rounded-xl border border-slate-900/10 bg-slate-900/5 p-1 text-sm">
           {(["calendar", "list"] as const).map((v) => (
-            <button key={v} type="button" onClick={() => setView(v)} className={`rounded-lg px-3 py-1.5 transition ${view === v ? "bg-violet-600 text-white" : "text-zinc-400 hover:text-white"}`}>
+            <button key={v} type="button" onClick={() => setView(v)} className={`rounded-lg px-3 py-1.5 transition ${view === v ? "bg-violet-600 text-white" : "text-slate-500 hover:text-white"}`}>
               {v === "calendar" ? "Calendrier" : "Liste"}
             </button>
           ))}
         </div>
         {view === "calendar" && (
           <div className="flex flex-wrap gap-2 text-xs">
-            <span className="badge text-zinc-200">{count("scheduled", "publishing")} programmée{count("scheduled", "publishing") > 1 ? "s" : ""}</span>
-            <span className="badge text-emerald-400">{count("published")} publiée{count("published") > 1 ? "s" : ""}</span>
-            {count("failed") > 0 && <span className="badge text-red-400">{count("failed")} en échec</span>}
-            {count("draft_sent") > 0 && <span className="badge text-amber-300">{count("draft_sent")} brouillon{count("draft_sent") > 1 ? "s" : ""} TikTok</span>}
+            <span className="badge text-slate-700">{count("scheduled", "publishing")} programmée{count("scheduled", "publishing") > 1 ? "s" : ""}</span>
+            <span className="badge text-emerald-600">{count("published")} publiée{count("published") > 1 ? "s" : ""}</span>
+            {count("failed") > 0 && <span className="badge text-red-600">{count("failed")} en échec</span>}
+            {count("draft_sent") > 0 && <span className="badge text-amber-600">{count("draft_sent")} brouillon{count("draft_sent") > 1 ? "s" : ""} TikTok</span>}
           </div>
         )}
         {message.ok && (
-          <span role="status" className="text-sm text-emerald-400">
+          <span role="status" className="text-sm text-emerald-600">
             {message.ok}
           </span>
         )}
         {message.error && (
-          <span role="alert" className="text-sm text-red-400">
+          <span role="alert" className="text-sm text-red-600">
             {message.error}
           </span>
         )}
@@ -118,7 +118,7 @@ export function Calendar({ items, reserve, accounts }: { items: Item[]; reserve:
 
       {view === "list" &&
         (items.length === 0 ? (
-          <p className="card text-sm text-zinc-400">Aucune publication. Passe par le calendrier ou ouvre une vidéo prête et clique sur « Publier ».</p>
+          <p className="card text-sm text-slate-500">Aucune publication. Passe par le calendrier ou ouvre une vidéo prête et clique sur « Publier ».</p>
         ) : (
           <ul className="space-y-2">{items.map(row)}</ul>
         ))}
@@ -149,7 +149,7 @@ export function Calendar({ items, reserve, accounts }: { items: Item[]; reserve:
             </div>
             <div className="grid grid-cols-7 gap-1 text-xs">
               {DAYS.map((d) => (
-                <div key={d} className="pb-1 text-center font-medium uppercase tracking-wide text-zinc-500">
+                <div key={d} className="pb-1 text-center font-medium uppercase tracking-wide text-slate-500">
                   {d}
                 </div>
               ))}
@@ -170,18 +170,18 @@ export function Calendar({ items, reserve, accounts }: { items: Item[]; reserve:
                     aria-label={d.toLocaleDateString("fr-FR", { dateStyle: "full" })}
                     aria-pressed={isSelected}
                     className={`group relative flex min-h-16 flex-col rounded-xl border p-1 text-left transition sm:min-h-28 sm:p-1.5 ${
-                      isSelected ? "border-violet-400/70 bg-violet-500/10" : "border-white/5 hover:border-white/20 hover:bg-white/[0.04]"
-                    } ${past ? "bg-black/20" : "bg-white/[0.02]"} ${outside ? "opacity-40" : ""}`}
+                      isSelected ? "border-violet-400/70 bg-violet-500/10" : "border-slate-900/5 hover:border-slate-900/20 hover:bg-white/[0.04]"
+                    } ${past ? "bg-slate-900/[0.03]" : "bg-white/[0.02]"} ${outside ? "opacity-40" : ""}`}
                   >
                     <span className="flex items-center justify-between">
                       <span
                         className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${
-                          isToday ? "bg-gradient-to-br from-violet-600 to-blue-600 font-bold text-white" : past ? "text-zinc-600" : "text-zinc-300"
+                          isToday ? "bg-gradient-to-br from-violet-600 to-blue-600 font-bold text-white" : past ? "text-slate-400" : "text-slate-600"
                         }`}
                       >
                         {d.getDate()}
                       </span>
-                      {!past && <span className="hidden text-base leading-none text-violet-300 opacity-0 transition group-hover:opacity-100 sm:inline">+</span>}
+                      {!past && <span className="hidden text-base leading-none text-violet-600 opacity-0 transition group-hover:opacity-100 sm:inline">+</span>}
                     </span>
                     {/* Téléphone : une pastille par publication. Plus large : heure et titre. */}
                     <span className="mt-1 flex flex-wrap gap-0.5 sm:hidden">
@@ -191,28 +191,28 @@ export function Calendar({ items, reserve, accounts }: { items: Item[]; reserve:
                     </span>
                     <span className="mt-1 hidden w-full space-y-0.5 sm:block">
                       {list.slice(0, 3).map((p) => (
-                        <span key={p.id} className="flex items-center gap-1 overflow-hidden rounded-md bg-white/5 py-0.5 pr-1">
+                        <span key={p.id} className="flex items-center gap-1 overflow-hidden rounded-md bg-slate-900/5 py-0.5 pr-1">
                           <span className={`h-4 w-0.5 shrink-0 rounded-full ${PROVIDER_DOTS[p.provider]}`} />
                           <span className={`shrink-0 font-medium ${COLORS[p.status] ?? ""}`}>{time(p.at)}</span>
-                          <span className="truncate text-zinc-400">{p.clipTitle}</span>
+                          <span className="truncate text-slate-500">{p.clipTitle}</span>
                         </span>
                       ))}
-                      {list.length > 3 && <span className="block pl-1 text-zinc-500">+{list.length - 3} autre{list.length > 4 ? "s" : ""}</span>}
+                      {list.length > 3 && <span className="block pl-1 text-slate-500">+{list.length - 3} autre{list.length > 4 ? "s" : ""}</span>}
                     </span>
                   </button>
                 );
               })}
             </div>
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
               {(Object.keys(PROVIDERS) as Provider[]).map((p) => (
                 <span key={p} className="flex items-center gap-1.5">
                   <span className={`h-2 w-2 rounded-full ${PROVIDER_DOTS[p]}`} />
                   {PROVIDERS[p]}
                 </span>
               ))}
-              <span className="text-emerald-400">Heure verte : publié</span>
-              <span className="text-amber-300">jaune : brouillon TikTok</span>
-              <span className="text-red-400">rouge : échec</span>
+              <span className="text-emerald-600">Heure verte : publié</span>
+              <span className="text-amber-600">jaune : brouillon TikTok</span>
+              <span className="text-red-600">rouge : échec</span>
             </div>
           </div>
 
@@ -220,7 +220,7 @@ export function Calendar({ items, reserve, accounts }: { items: Item[]; reserve:
             <section className="card space-y-3">
               <h2 className="font-semibold capitalize">{selectedDay.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</h2>
               {onDay(selectedDay).length === 0 ? (
-                <p className="text-sm text-zinc-500">Rien de prévu ce jour-là.</p>
+                <p className="text-sm text-slate-500">Rien de prévu ce jour-là.</p>
               ) : (
                 <ul className="space-y-2">{onDay(selectedDay).map(row)}</ul>
               )}
@@ -259,9 +259,9 @@ function Planner({ day, reserve, accounts, onDone }: { day: Date; reserve: Reser
     <section className="card space-y-4">
       <h2 className="font-semibold">Programmer une vidéo ce jour</h2>
       {reserve.length === 0 ? (
-        <p className="text-sm text-zinc-400">
+        <p className="text-sm text-slate-500">
           Aucune vidéo prête.{" "}
-          <Link href="/app/fast" className="text-violet-300 hover:underline">
+          <Link href="/app/fast" className="text-violet-600 hover:underline">
             Crée un fast clip
           </Link>{" "}
           ou tire des clips d&apos;une longue vidéo.
@@ -280,14 +280,14 @@ function Planner({ day, reserve, accounts, onDone }: { day: Date; reserve: Reser
                     setClip(c);
                     if (!text || text === clip?.title) setText(c.title);
                   }}
-                  className={`relative overflow-hidden rounded-lg text-left ring-2 transition ${clip?.id === c.id ? "ring-violet-400" : "ring-transparent hover:ring-white/30"}`}
+                  className={`relative overflow-hidden rounded-lg text-left ring-2 transition ${clip?.id === c.id ? "ring-violet-400" : "ring-transparent hover:ring-slate-900/20"}`}
                 >
                   <Thumb id={c.id} className="aspect-[9/16] w-full" />
                   <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-1 pt-4 text-[10px] leading-tight">
                     <span className="line-clamp-2">{c.title}</span>
-                    <span className="text-zinc-400">{duration(c.seconds)}</span>
+                    <span className="text-slate-500">{duration(c.seconds)}</span>
                   </span>
-                  {c.posts > 0 && <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[10px] text-zinc-300">déjà publiée</span>}
+                  {c.posts > 0 && <span className="absolute left-1 top-1 rounded bg-black/70 px-1 text-[10px] text-slate-600">déjà publiée</span>}
                 </button>
               ))}
             </div>
@@ -302,15 +302,15 @@ function Planner({ day, reserve, accounts, onDone }: { day: Date; reserve: Reser
                   </label>
                   <input id="planHour" type="time" value={hour} onChange={(e) => setHour(e.target.value)} className="input" />
                 </div>
-                <p className="pb-2 text-xs text-zinc-500">Heure de ton fuseau. Une heure passée publie tout de suite.</p>
+                <p className="pb-2 text-xs text-slate-500">Heure de ton fuseau. Une heure passée publie tout de suite.</p>
               </div>
 
               <div>
                 <p className="label">Comptes</p>
                 {accounts.length === 0 ? (
-                  <p className="text-sm text-zinc-400">
+                  <p className="text-sm text-slate-500">
                     Aucun réseau connecté.{" "}
-                    <Link href="/app/reseaux" className="text-violet-300 hover:underline">
+                    <Link href="/app/reseaux" className="text-violet-600 hover:underline">
                       Connecter un réseau
                     </Link>
                   </p>
@@ -324,7 +324,7 @@ function Planner({ day, reserve, accounts, onDone }: { day: Date; reserve: Reser
                           type="button"
                           aria-pressed={on}
                           onClick={() => setSelected(on ? selected.filter((id) => id !== a.id) : [...selected, a.id])}
-                          className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition ${on ? "border-violet-400/60 bg-violet-500/15 text-white" : "border-white/10 text-zinc-400"}`}
+                          className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition ${on ? "border-violet-400/60 bg-violet-500/15 text-slate-900" : "border-slate-900/10 text-slate-500"}`}
                         >
                           <span className={`h-2 w-2 rounded-full ${PROVIDER_DOTS[a.provider]}`} />
                           {a.name}
@@ -340,7 +340,7 @@ function Planner({ day, reserve, accounts, onDone }: { day: Date; reserve: Reser
                   Texte du post (le même partout)
                 </label>
                 <textarea id="planText" rows={3} maxLength={2200} value={text} onChange={(e) => setText(e.target.value)} className="input" />
-                <p className="mt-1 text-xs text-zinc-500">Titre YouTube : le nom de la vidéo. Sur X, coupé à 280 caractères.</p>
+                <p className="mt-1 text-xs text-slate-500">Titre YouTube : le nom de la vidéo. Sur X, coupé à 280 caractères.</p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -364,7 +364,7 @@ function Planner({ day, reserve, accounts, onDone }: { day: Date; reserve: Reser
                 >
                   {pending ? "Envoi…" : `Programmer à ${hour}`}
                 </button>
-                <Link href={`/app/clips/${clip.id}/publier?quand=${encodeURIComponent(when().toISOString())}`} className="text-sm text-violet-300 hover:underline">
+                <Link href={`/app/clips/${clip.id}/publier?quand=${encodeURIComponent(when().toISOString())}`} className="text-sm text-violet-600 hover:underline">
                   Textes par réseau et Claude →
                 </Link>
               </div>
@@ -382,35 +382,35 @@ function Publication({ p, open, onToggle, onDone }: { p: Item; open: boolean; on
   const online = p.status === "published" || p.status === "draft_sent";
 
   return (
-    <li className={`overflow-hidden rounded-xl border transition ${open ? "border-violet-400/40 bg-white/[0.04]" : "border-white/10 bg-white/[0.02]"}`}>
+    <li className={`overflow-hidden rounded-xl border transition ${open ? "border-violet-400/40 bg-white/[0.04]" : "border-slate-900/10 bg-white/[0.02]"}`}>
       <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 p-2 text-left hover:bg-white/[0.03]">
         <Thumb id={p.clipId} className="h-14 w-8 shrink-0 rounded-md" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{p.clipTitle}</span>
-          <span className="flex items-center gap-1.5 text-xs text-zinc-400">
+          <span className="flex items-center gap-1.5 text-xs text-slate-500">
             <span className={`h-2 w-2 shrink-0 rounded-full ${PROVIDER_DOTS[p.provider]}`} />
             <span className="truncate">{p.account}</span>
           </span>
-          <span className="text-xs text-zinc-500">{new Date(p.at).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+          <span className="text-xs text-slate-500">{new Date(p.at).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
         </span>
         <span className={`badge shrink-0 ${COLORS[p.status] ?? ""}`}>{STATUS_LABELS[p.status] ?? p.status}</span>
       </button>
 
       {open && (
-        <div className="space-y-2 border-t border-white/10 p-3">
+        <div className="space-y-2 border-t border-slate-900/10 p-3">
           {p.status === "failed" && (
-            <p role="alert" className="text-sm text-red-400">
+            <p role="alert" className="text-sm text-red-600">
               {p.error} Tu peux télécharger le clip et le publier à la main.
             </p>
           )}
           {p.status === "draft_sent" && (
-            <p className="text-sm text-amber-300">
+            <p className="text-sm text-amber-600">
               À finir dans l&apos;appli TikTok : ouvre la notification, {p.sound ? `ajoute le son « ${p.sound} »` : "vérifie la vidéo"} et publie.
             </p>
           )}
-          {p.status === "scheduled" && p.sound && <p className="text-xs text-zinc-500">Partira en brouillon TikTok, son à ajouter : « {p.sound} ».</p>}
-          {p.note && <p className="text-xs text-zinc-500">{p.note}</p>}
-          {p.description && !editing && <p className="line-clamp-3 whitespace-pre-line text-xs text-zinc-400">{p.description}</p>}
+          {p.status === "scheduled" && p.sound && <p className="text-xs text-slate-500">Partira en brouillon TikTok, son à ajouter : « {p.sound} ».</p>}
+          {p.note && <p className="text-xs text-slate-500">{p.note}</p>}
+          {p.description && !editing && <p className="line-clamp-3 whitespace-pre-line text-xs text-slate-500">{p.description}</p>}
           <div className="flex flex-wrap gap-2">
             {p.postUrl && (
               <a className="btn-ghost" href={p.postUrl} target="_blank" rel="noreferrer">
@@ -449,7 +449,7 @@ function Publication({ p, open, onToggle, onDone }: { p: Item; open: boolean; on
             )}
           </div>
           {editing && (
-            <div className="space-y-3 border-t border-white/10 pt-3">
+            <div className="space-y-3 border-t border-slate-900/10 pt-3">
               <div>
                 <label className="label" htmlFor={`when-${p.id}`}>
                   Date et heure (ton fuseau horaire)

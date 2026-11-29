@@ -15,26 +15,27 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requireUser();
   const failed = await db.publication.count({ where: { userId: user.id, status: "failed" } });
   return (
-    <div className="app-shell min-h-screen md:pl-60">
+    <div className="app-shell min-h-screen md:pl-[17rem]">
       {/* Mobile : logo en haut, onglets en bas. À partir de md : une seule colonne fixe à gauche. */}
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/10 bg-[#07060e]/85 px-4 py-3 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-white/70 bg-white/70 px-4 py-3 backdrop-blur-xl md:hidden">
         <Logo />
         <form action={logout}>
           <button className="btn-ghost">Se déconnecter</button>
         </form>
       </header>
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-[#07060e]/95 backdrop-blur md:hidden">
+      <div className="glass fixed inset-x-3 bottom-3 z-20 md:hidden">
         <MobileNav failed={failed} />
       </div>
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col border-r border-white/10 bg-black/25 md:flex">
+      {/* Colonne flottante en verre, décollée des bords. */}
+      <aside className="glass fixed inset-y-3 left-3 z-20 hidden w-60 flex-col md:flex">
         <Logo className="px-6 py-6" />
         <SideNav failed={failed} />
-        <div className="space-y-3 border-t border-white/10 p-4">
+        <div className="space-y-3 border-t border-slate-900/5 p-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-blue-600 text-sm font-semibold uppercase">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-blue-600 text-sm font-semibold uppercase text-white">
               {user.email[0]}
             </span>
-            <span className="min-w-0 truncate text-xs text-zinc-400" title={user.email}>
+            <span className="min-w-0 truncate text-xs text-slate-500" title={user.email}>
               {user.email}
             </span>
           </div>
@@ -44,7 +45,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
       {!user.keyEncrypted && !usesSubscription(user) && (
-        <p className="border-b border-violet-400/20 bg-violet-500/10 px-4 py-2 text-center text-sm text-violet-200">
+        <p className="mx-4 mt-3 rounded-2xl border border-white/70 bg-violet-100/70 px-4 py-2 text-center text-sm text-violet-800 backdrop-blur md:mx-8">
           Il te manque une clé API Claude pour l&apos;analyse des meilleurs moments et les textes de publication.{" "}
           <Link href="/app/compte#cle" className="font-medium underline">
             L&apos;ajouter

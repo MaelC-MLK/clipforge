@@ -19,7 +19,7 @@ export default async function PublishPage({ params, searchParams }: { params: Pr
       <div className="space-y-4">
         <h1 className="page-title truncate">Publier « {clip.title} »</h1>
         {clip.status === "error" ? (
-          <p role="alert" className="text-sm text-red-400">
+          <p role="alert" className="text-sm text-red-600">
             La préparation de la vidéo a échoué : {clip.error}
           </p>
         ) : (
@@ -31,7 +31,7 @@ export default async function PublishPage({ params, searchParams }: { params: Pr
 
   return (
     <div className="space-y-4">
-      <Link href={`/app/sources/${clip.sourceId}`} className="text-sm text-zinc-400 hover:text-zinc-200">
+      <Link href={`/app/sources/${clip.sourceId}`} className="text-sm text-slate-500 hover:text-slate-700">
         ← Retour au montage
       </Link>
       <h1 className="page-title truncate">Publier « {clip.title} »</h1>

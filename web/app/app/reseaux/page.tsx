@@ -22,15 +22,15 @@ export default async function NetworksPage({ searchParams }: { searchParams: Pro
     <div className="space-y-6">
       <div>
         <h1 className="page-title">Réseaux</h1>
-        <p className="mt-1 text-sm text-zinc-400">Connecte les comptes sur lesquels Hooklip publie tes clips.</p>
+        <p className="mt-1 text-sm text-slate-500">Connecte les comptes sur lesquels Hooklip publie tes clips.</p>
       </div>
       {ok && (
-        <p role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-300">
+        <p role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-600">
           {ok}
         </p>
       )}
       {error && (
-        <p role="alert" className="rounded-xl border border-red-400/20 bg-red-500/10 px-4 py-2 text-sm text-red-300">
+        <p role="alert" className="rounded-xl border border-red-400/20 bg-red-500/10 px-4 py-2 text-sm text-red-600">
           {error}
         </p>
       )}
@@ -45,7 +45,7 @@ export default async function NetworksPage({ searchParams }: { searchParams: Pro
                 <span className={`h-2.5 w-2.5 rounded-full ${PROVIDER_DOTS[provider]}`} />
                 {PROVIDERS[provider]}
                 {mine.length > 0 && (
-                  <span className="badge text-emerald-400">
+                  <span className="badge text-emerald-600">
                     {mine.length} connecté{mine.length > 1 ? "s" : ""}
                   </span>
                 )}
@@ -56,19 +56,19 @@ export default async function NetworksPage({ searchParams }: { searchParams: Pro
                   {mine.length ? "Connecter un autre compte" : "Connecter un compte"}
                 </a>
               ) : (
-                <span className="badge text-zinc-400">Bientôt disponible</span>
+                <span className="badge text-slate-500">Bientôt disponible</span>
               )}
             </div>
-            <p className="text-xs text-zinc-500">{NOTES[provider]}</p>
+            <p className="text-xs text-slate-500">{NOTES[provider]}</p>
             {!isConfigured(provider) && (
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-slate-500">
                 La connexion à {PROVIDERS[provider]} n&apos;est pas encore ouverte. En attendant, télécharge tes clips depuis Vidéos prêtes et
                 publie-les à la main.
               </p>
             )}
             <ul className="space-y-2">
               {mine.map((a) => (
-                <li key={a.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm">
+                <li key={a.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-900/10 bg-slate-900/[0.03] px-3 py-2 text-sm">
                   <span className="min-w-0 truncate">{a.name}</span>
                   <Disconnect id={a.id} name={a.name} />
                 </li>
@@ -79,12 +79,12 @@ export default async function NetworksPage({ searchParams }: { searchParams: Pro
       })}
       </div>
 
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-slate-500">
         Hooklip ne publie que sur les comptes connectés ici, et seulement quand tu le demandes ou le planifies. Les jetons d&apos;accès sont
         chiffrés ; déconnecter un compte les efface. Ne publie que du contenu dont tu détiens les droits, dans le respect des règles de chaque
         réseau.
       </p>
-      <p className="flex gap-4 text-xs text-zinc-500">
+      <p className="flex gap-4 text-xs text-slate-500">
         <LegalLinks />
       </p>
     </div>

@@ -77,7 +77,7 @@ function AutoSplit({ duration, pending, onSplit }: { duration: number; pending: 
   const parts = valid ? splitParts(duration, seconds, MAX_CLIP_SECONDS) : [];
   return (
     <Section title="Découpage automatique">
-      <p className="text-sm text-zinc-400">
+      <p className="text-sm text-slate-500">
         Coupe toute la vidéo en parties de même durée, prêtes à publier. Chaque partie reprend les réglages ci-dessous : cadrage, vidéo
         secondaire (gameplay, vidéo satisfaisante…), sous-titres, accroche, musique.
       </p>
@@ -95,13 +95,13 @@ function AutoSplit({ duration, pending, onSplit }: { duration: number; pending: 
             onChange={(e) => setSeconds(Number(e.target.value))}
             className="input"
           />
-          <p className="mt-1 text-xs text-zinc-500">61 s : juste au-dessus de la minute, utile pour la monétisation TikTok.</p>
+          <p className="mt-1 text-xs text-slate-500">61 s : juste au-dessus de la minute, utile pour la monétisation TikTok.</p>
         </div>
         <div className="self-center">
           <Check label="Ajouter « Partie 1, 2… » à l'accroche" checked={numbered} onChange={setNumbered} />
         </div>
       </div>
-      <p className={`text-sm ${valid && parts.length <= MAX_PARTS ? "text-zinc-300" : "text-red-400"}`}>
+      <p className={`text-sm ${valid && parts.length <= MAX_PARTS ? "text-slate-600" : "text-red-600"}`}>
         {!valid
           ? `Entre ${MIN_PART_SECONDS} et ${MAX_CLIP_SECONDS} secondes.`
           : parts.length > MAX_PARTS
@@ -236,7 +236,7 @@ function Preview(props: { video: RefObject<HTMLVideoElement | null>; edit: Edit;
       {edit.stackSourceId && edit.crop !== "split" && (
         <video ref={second} src={`/api/sources/${edit.stackSourceId}/video`} muted loop autoPlay playsInline className="hidden" />
       )}
-      <p className="mt-2 text-center text-xs text-zinc-500">
+      <p className="mt-2 text-center text-xs text-slate-500">
         Aperçu approximatif. Le suivi du visage, les zooms, la coupe des silences et le vrai texte des sous-titres
         n&apos;apparaissent qu&apos;au rendu.
       </p>
@@ -250,12 +250,12 @@ function WordsEditor({ clipId, onDone }: { clipId: string; onDone: (message: { e
   useEffect(() => {
     getClipWords(clipId).then(setWords);
   }, [clipId]);
-  if (!words) return <p className="mt-3 text-sm text-zinc-500">Chargement…</p>;
+  if (!words) return <p className="mt-3 text-sm text-slate-500">Chargement…</p>;
 
   const change = (i: number, patch: Partial<Word>) => setWords(words.map((w, j) => (j === i ? { ...w, ...patch } : w)));
   return (
     <div className="mt-3 space-y-2">
-      <p className="text-xs text-zinc-500">Texte, début et fin de chaque mot (secondes depuis le début du clip).</p>
+      <p className="text-xs text-slate-500">Texte, début et fin de chaque mot (secondes depuis le début du clip).</p>
       <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
         {words.map((w, i) => (
           <div key={i} className="flex gap-1">
@@ -385,7 +385,7 @@ export function Editor({
         <Series clips={clips} accounts={accounts} />
       </div>
       {purged && (
-        <p className="card h-fit text-sm text-zinc-300">
+        <p className="card h-fit text-sm text-slate-600">
           La vidéo d&apos;origine a été supprimée automatiquement (réglage « Supprimer les fichiers des sources » dans Compte). Les clips déjà rendus
           restent disponibles : tu peux les voir, les télécharger et les publier, mais plus les refaire.
         </p>
@@ -435,11 +435,11 @@ export function Editor({
                     Position actuelle
                   </button>
                 </div>
-                <p className="mt-1 text-xs text-zinc-500">{clock(value)}</p>
+                <p className="mt-1 text-xs text-slate-500">{clock(value)}</p>
               </div>
             ))}
           </div>
-          <p className={`text-sm ${valid ? "text-zinc-400" : "text-red-400"}`}>
+          <p className={`text-sm ${valid ? "text-slate-500" : "text-red-600"}`}>
             Durée du clip : {length.toFixed(1)} s (entre 1 et {MAX_CLIP_SECONDS} s)
             <button type="button" className="btn-ghost ml-3" onClick={preview} disabled={!valid}>
               Lire l&apos;extrait
@@ -473,7 +473,7 @@ export function Editor({
               <button type="button" className="btn-ghost" onClick={addKeyframe}>
                 Poser une image clé à la position de lecture
               </button>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-slate-500">
                 Le cadre glisse d&apos;une image clé à la suivante. Sans image clé, il reste à la position du curseur
                 {edit.keyframes.length === 0 && " (pose-en au moins une pour l'enregistrer)"}.
               </p>
@@ -492,7 +492,7 @@ export function Editor({
 
           {edit.crop === "split" && (
             <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-              <p className="col-span-2 text-xs text-zinc-500">Zone de la facecam dans la vidéo d&apos;origine (vérifie-la dans l&apos;aperçu).</p>
+              <p className="col-span-2 text-xs text-slate-500">Zone de la facecam dans la vidéo d&apos;origine (vérifie-la dans l&apos;aperçu).</p>
               <Slider id="fx" label="Bord gauche" min={0} max={1 - edit.facecam.w} step={0.01} value={edit.facecam.x} onChange={(x) => setCam({ x })} />
               <Slider id="fy" label="Bord haut" min={0} max={1 - edit.facecam.h} step={0.01} value={edit.facecam.y} onChange={(y) => setCam({ y })} />
               <Slider id="fw" label="Largeur" min={0.05} max={1} step={0.01} value={edit.facecam.w} onChange={(w) => setCam({ w, x: Math.min(edit.facecam.x, 1 - w) })} />
@@ -527,7 +527,7 @@ export function Editor({
                 </div>
               )}
               {sources.length === 0 && (
-                <p className="col-span-2 text-xs text-zinc-500">Importe une autre vidéo dans Découper (gameplay, par exemple) pour l&apos;empiler ici.</p>
+                <p className="col-span-2 text-xs text-slate-500">Importe une autre vidéo dans Découper (gameplay, par exemple) pour l&apos;empiler ici.</p>
               )}
             </div>
           )}
@@ -583,7 +583,7 @@ export function Editor({
               </div>
               <Slider id="size" label={`Taille : ${edit.subStyle.size}`} min={40} max={160} value={edit.subStyle.size} onChange={(size) => setStyle({ size })} />
               <Slider id="outline" label={`Contour : ${edit.subStyle.outline}`} min={0} max={16} value={edit.subStyle.outline} onChange={(outline) => setStyle({ outline })} />
-              <p className="col-span-2 text-xs text-zinc-500">
+              <p className="col-span-2 text-xs text-slate-500">
                 Pour corriger le texte ou le minutage : fais un premier rendu, puis « Sous-titres » sur le clip.
               </p>
             </div>
@@ -627,7 +627,7 @@ export function Editor({
                 </button>
               )}
             </div>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-slate-500">
               La musique boucle si elle est plus courte que le clip et baisse quand ça parle. N&apos;ajoute que des
               musiques que tu as le droit d&apos;utiliser.
             </p>
@@ -659,7 +659,7 @@ export function Editor({
           <Check label="Flouter une zone (filigrane, logo, HUD du jeu)" checked={edit.hide.on} onChange={(on) => set("hide", { ...edit.hide, on })} />
           {edit.hide.on && (
             <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-              <p className="col-span-2 text-xs text-zinc-500">Zone dans la vidéo d&apos;origine, entourée en violet dans l&apos;aperçu.</p>
+              <p className="col-span-2 text-xs text-slate-500">Zone dans la vidéo d&apos;origine, entourée en violet dans l&apos;aperçu.</p>
               <Slider id="hx" label="Bord gauche" min={0} max={1 - edit.hide.w} step={0.01} value={edit.hide.x} onChange={(x) => set("hide", { ...edit.hide, x })} />
               <Slider id="hy" label="Bord haut" min={0} max={1 - edit.hide.h} step={0.01} value={edit.hide.y} onChange={(y) => set("hide", { ...edit.hide, y })} />
               <Slider id="hw" label="Largeur" min={0.02} max={1} step={0.01} value={edit.hide.w} onChange={(w) => set("hide", { ...edit.hide, w, x: Math.min(edit.hide.x, 1 - w) })} />
@@ -737,19 +737,19 @@ export function Editor({
 
         <div className="card space-y-3">
           {message.error && (
-            <p role="alert" className="text-sm text-red-400">
+            <p role="alert" className="text-sm text-red-600">
               {message.error}
             </p>
           )}
           {message.ok && (
-            <p role="status" className="text-sm text-emerald-400">
+            <p role="status" className="text-sm text-emerald-600">
               {message.ok}
             </p>
           )}
           <button className="btn" onClick={() => run(() => createClip({ sourceId, title, start, end, edit }))} disabled={pending || !valid}>
             {pending ? "Envoi…" : "Créer le clip"}
           </button>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-slate-500">
             Rendu en 1080x1920. La transcription tourne sur le serveur : compte environ la durée du clip sur un
             processeur classique, plus le téléchargement des modèles au tout premier rendu.
           </p>
@@ -768,7 +768,7 @@ export function Editor({
             </ConfirmButton>
           )}
         </div>
-        {clips.length === 0 && <p className="text-sm text-zinc-500">Aucun clip pour cette source.</p>}
+        {clips.length === 0 && <p className="text-sm text-slate-500">Aucun clip pour cette source.</p>}
         <ul className="space-y-2">
           {clips.map((c) => (
             <li key={c.id} className="card">
@@ -779,20 +779,20 @@ export function Editor({
                 )}
                 <div className="min-w-0">
                   <p className="truncate font-medium">{c.title}</p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-slate-500">
                     {clock(c.start)} → {clock(c.end)}
                   </p>
                 </div>
               </div>
               {c.status === "rendering" && (
                 <>
-                  <p className="mt-2 text-sm text-violet-300">Rendu {c.progress} %</p>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={c.progress} aria-valuemin={0} aria-valuemax={100}>
+                  <p className="mt-2 text-sm text-violet-600">Rendu {c.progress} %</p>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-900/10" role="progressbar" aria-valuenow={c.progress} aria-valuemin={0} aria-valuemax={100}>
                     <div className="h-full rounded bg-violet-500 transition-all" style={{ width: `${c.progress}%` }} />
                   </div>
                 </>
               )}
-              {c.status === "error" && <p className="mt-2 text-sm text-red-400">{c.error}</p>}
+              {c.status === "error" && <p className="mt-2 text-sm text-red-600">{c.error}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 {c.status === "rendered" && (
                   <>

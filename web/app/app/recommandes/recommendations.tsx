@@ -21,7 +21,7 @@ type Clip = {
 };
 
 const views = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
-const dot = (p: string) => NICHE_DOTS[p as NichePlatform] ?? "bg-zinc-500";
+const dot = (p: string) => NICHE_DOTS[p as NichePlatform] ?? "bg-slate-400";
 
 function ago(iso: string) {
   const minutes = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -56,7 +56,7 @@ export function Recommendations({ twitch, niches, clips }: { twitch: boolean; ni
       {(message.ok || message.error) && (
         <p
           role={message.error ? "alert" : "status"}
-          className={`rounded-xl border px-4 py-2 text-sm ${message.error ? "border-red-400/20 bg-red-500/10 text-red-300" : "border-emerald-400/20 bg-emerald-500/10 text-emerald-300"}`}
+          className={`rounded-xl border px-4 py-2 text-sm ${message.error ? "border-red-400/20 bg-red-500/10 text-red-600" : "border-emerald-400/20 bg-emerald-500/10 text-emerald-600"}`}
         >
           {message.error ?? message.ok}
         </p>
@@ -66,7 +66,7 @@ export function Recommendations({ twitch, niches, clips }: { twitch: boolean; ni
         <section className="card space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="font-semibold">Mes niches</h2>
-            <span className="text-xs text-zinc-500">
+            <span className="text-xs text-slate-500">
               {niches.length} / {MAX_NICHES}
             </span>
             {niches.length > 0 && (
@@ -75,8 +75,8 @@ export function Recommendations({ twitch, niches, clips }: { twitch: boolean; ni
               </button>
             )}
           </div>
-          {niches.length === 0 && <p className="text-sm text-zinc-400">Aucune niche pour l&apos;instant. Ajoute une catégorie, par exemple GTA VI ou Just Chatting.</p>}
-          <ul className="divide-y divide-white/5">
+          {niches.length === 0 && <p className="text-sm text-slate-500">Aucune niche pour l&apos;instant. Ajoute une catégorie, par exemple GTA VI ou Just Chatting.</p>}
+          <ul className="divide-y divide-slate-900/5">
             {niches.map((n) => (
               <NicheRow key={n.id} niche={n} disabled={pending} onChange={(data) => run(() => updateNiche({ id: n.id, ...data }))} onDelete={() => run(() => deleteNiche(n.id))} />
             ))}
@@ -99,7 +99,7 @@ export function Recommendations({ twitch, niches, clips }: { twitch: boolean; ni
         </div>
 
         {shown.length === 0 ? (
-          <p className="card text-sm text-zinc-400">{waiting ? "Recherche des clips les plus vus…" : "Pas encore de clip ici."}</p>
+          <p className="card text-sm text-slate-500">{waiting ? "Recherche des clips les plus vus…" : "Pas encore de clip ici."}</p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {shown.map((c) => (
@@ -119,7 +119,7 @@ export function Recommendations({ twitch, niches, clips }: { twitch: boolean; ni
                   <p className="line-clamp-2 text-sm font-medium" title={c.title}>
                     {c.title || "Sans titre"}
                   </p>
-                  <p className="mt-0.5 text-xs text-zinc-500">
+                  <p className="mt-0.5 text-xs text-slate-500">
                     {c.channel} · {ago(c.createdAt)}
                   </p>
                 </div>
@@ -155,7 +155,7 @@ export function Recommendations({ twitch, niches, clips }: { twitch: boolean; ni
             ))}
           </div>
         )}
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-slate-500">
           N&apos;importe et ne republie que des clips dont tu as l&apos;autorisation du créateur. Les clips qui ne remontent plus depuis une semaine
           disparaissent.
         </p>
@@ -169,7 +169,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
     <button
       onClick={onClick}
       className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition ${
-        active ? "border-violet-400/50 bg-violet-500/20 text-white" : "border-white/10 text-zinc-400 hover:text-white"
+        active ? "border-violet-400/50 bg-violet-500/20 text-slate-900" : "border-slate-900/10 text-slate-500 hover:text-slate-900"
       }`}
     >
       {children}
@@ -241,14 +241,14 @@ function NicheRow({
         <p className="flex items-center gap-2 font-medium">
           <span className={`h-2 w-2 rounded-full ${dot(niche.platform)}`} />
           {niche.name}
-          <span className="text-xs font-normal text-zinc-500">{NICHE_PLATFORMS[niche.platform as NichePlatform]}</span>
+          <span className="text-xs font-normal text-slate-500">{NICHE_PLATFORMS[niche.platform as NichePlatform]}</span>
         </p>
-        <p className={`mt-0.5 text-xs ${niche.error ? "text-red-400" : "text-zinc-500"}`}>
+        <p className={`mt-0.5 text-xs ${niche.error ? "text-red-600" : "text-slate-500"}`}>
           {niche.error ?? (niche.fetchedAt ? `Relevé ${ago(niche.fetchedAt)}` : "Relevé en attente…")}
         </p>
       </div>
       <Settings platform={niche.platform} value={niche} onChange={onChange} disabled={disabled} />
-      <button className="text-xs text-zinc-500 hover:text-red-400" disabled={disabled} onClick={onDelete}>
+      <button className="text-xs text-slate-500 hover:text-red-600" disabled={disabled} onClick={onDelete}>
         Retirer
       </button>
     </li>
@@ -302,7 +302,7 @@ function AddNiche({ twitch, full, onAdded }: { twitch: boolean; full: boolean; o
               setError("");
             }}
             className={`inline-flex flex-1 items-center justify-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition ${
-              platform === p ? "border-violet-400/50 bg-violet-500/20 text-white" : "border-white/10 text-zinc-400 hover:text-white"
+              platform === p ? "border-violet-400/50 bg-violet-500/20 text-slate-900" : "border-slate-900/10 text-slate-500 hover:text-slate-900"
             }`}
           >
             <span className={`h-2 w-2 rounded-full ${NICHE_DOTS[p]}`} />
@@ -311,7 +311,7 @@ function AddNiche({ twitch, full, onAdded }: { twitch: boolean; full: boolean; o
         ))}
       </div>
       {platform === "twitch" && !twitch ? (
-        <p className="text-sm text-zinc-400">Twitch n&apos;est pas encore disponible sur Hooklip.</p>
+        <p className="text-sm text-slate-500">Twitch n&apos;est pas encore disponible sur Hooklip.</p>
       ) : (
         <>
           <input
@@ -325,19 +325,19 @@ function AddNiche({ twitch, full, onAdded }: { twitch: boolean; full: boolean; o
             }}
           />
           <Settings platform={platform} value={settings} onChange={setSettings} />
-          {full && <p className="text-sm text-zinc-400">{MAX_NICHES} niches au plus : retires-en une pour en ajouter.</p>}
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {full && <p className="text-sm text-slate-500">{MAX_NICHES} niches au plus : retires-en une pour en ajouter.</p>}
+          {error && <p className="text-sm text-red-600">{error}</p>}
           {results.length > 0 && (
             <ul className="max-h-64 space-y-1 overflow-y-auto">
               {results.map((c) => (
                 <li key={c.id}>
                   <button
-                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-white/5 disabled:opacity-50"
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-900/5 disabled:opacity-50"
                     disabled={pending}
                     onClick={() => add(c)}
                   >
                     {c.name}
-                    <span className="text-xs text-violet-300">Ajouter</span>
+                    <span className="text-xs text-violet-600">Ajouter</span>
                   </button>
                 </li>
               ))}

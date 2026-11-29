@@ -47,14 +47,14 @@ export function Cover({ clipId }: { clipId: string }) {
             }}
           />
         </label>
-        <p className="text-xs text-zinc-500">Mets la vidéo en pause sur l&apos;image voulue, ou importe un fichier. Envoyée à YouTube avec la vidéo.</p>
+        <p className="text-xs text-slate-500">Mets la vidéo en pause sur l&apos;image voulue, ou importe un fichier. Envoyée à YouTube avec la vidéo.</p>
         {message.error && (
-          <p role="alert" className="text-xs text-red-400">
+          <p role="alert" className="text-xs text-red-600">
             {message.error}
           </p>
         )}
         {message.ok && (
-          <p role="status" className="text-xs text-emerald-400">
+          <p role="status" className="text-xs text-emerald-600">
             {message.ok}
           </p>
         )}

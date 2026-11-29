@@ -14,7 +14,7 @@ export default async function FastSettingsPage({ params }: { params: Promise<{ i
   if (!source) notFound();
 
   const back = (
-    <Link href="/app/fast" className="text-sm text-zinc-400 hover:text-zinc-200">
+    <Link href="/app/fast" className="text-sm text-slate-500 hover:text-slate-700">
       ← Fast clip
     </Link>
   );
@@ -24,7 +24,7 @@ export default async function FastSettingsPage({ params }: { params: Promise<{ i
       <div className="space-y-4">
         {back}
         <h1 className="page-title">Fast clip</h1>
-        <p role="alert" className="card text-sm text-red-400">
+        <p role="alert" className="card text-sm text-red-600">
           L&apos;import a échoué : {source.error}
         </p>
       </div>
@@ -37,11 +37,11 @@ export default async function FastSettingsPage({ params }: { params: Promise<{ i
         {back}
         <h1 className="page-title">Fast clip</h1>
         <div className="card space-y-3" role="status">
-          <p className="text-sm text-violet-200">Récupération de la vidéo… {job?.progress ?? 0} %</p>
-          <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+          <p className="text-sm text-violet-700">Récupération de la vidéo… {job?.progress ?? 0} %</p>
+          <div className="h-1.5 overflow-hidden rounded-full bg-slate-900/10">
             <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-blue-500 transition-all" style={{ width: `${job?.progress ?? 0}%` }} />
           </div>
-          <p className="text-xs text-zinc-500">Les réglages s&apos;affichent dès qu&apos;elle est prête.</p>
+          <p className="text-xs text-slate-500">Les réglages s&apos;affichent dès qu&apos;elle est prête.</p>
         </div>
         <Refresh />
       </div>
@@ -53,9 +53,9 @@ export default async function FastSettingsPage({ params }: { params: Promise<{ i
       <div className="space-y-4">
         {back}
         <h1 className="page-title">Fast clip</h1>
-        <p className="card text-sm text-zinc-300">
+        <p className="card text-sm text-slate-600">
           Cette vidéo dure plus de {MAX_CLIP_SECONDS / 60} minutes : elle est trop longue pour un fast clip.{" "}
-          <Link href={`/app/sources/${source.id}`} className="text-violet-300 hover:underline">
+          <Link href={`/app/sources/${source.id}`} className="text-violet-600 hover:underline">
             Découpe-la dans l&apos;éditeur
           </Link>
           .

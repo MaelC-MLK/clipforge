@@ -42,7 +42,7 @@ function Heatmap({ scores, duration, onSeek }: { scores: number[]; duration: num
           onSeek(((e.clientX - box.left) / box.width) * duration);
         }}
       />
-      <div className="mt-1 flex justify-between text-xs text-zinc-500">
+      <div className="mt-1 flex justify-between text-xs text-slate-500">
         <span>0:00:00</span>
         <span>Clique sur la barre pour aller à ce moment</span>
         <span>{clock(Math.max(duration, scores.length * BUCKET))}</span>
@@ -75,8 +75,8 @@ export function Moments(props: {
       <div className="mt-4 space-y-4">
         {running ? (
           <div>
-            <p className="text-sm text-violet-300">Analyse en cours : {analysis.job?.progress ?? 0} %</p>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={analysis.job?.progress ?? 0} aria-valuemin={0} aria-valuemax={100}>
+            <p className="text-sm text-violet-600">Analyse en cours : {analysis.job?.progress ?? 0} %</p>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-900/10" role="progressbar" aria-valuenow={analysis.job?.progress ?? 0} aria-valuemin={0} aria-valuemax={100}>
               <div className="h-full rounded bg-violet-500 transition-all" style={{ width: `${analysis.job?.progress ?? 0}%` }} />
             </div>
           </div>
@@ -86,7 +86,7 @@ export function Moments(props: {
               <input type="checkbox" checked={claude} onChange={(e) => setClaude(e.target.checked)} className="mt-0.5 h-4 w-4" />
               <span>
                 Faire lire le transcript à Claude (titres et raisons pour chaque moment).
-                <span className="block text-xs text-zinc-500">
+                <span className="block text-xs text-slate-500">
                   {props.subscription
                     ? "Compris dans ton abonnement Claude : l'analyse consomme ton quota, sans facture en plus."
                     : `Coût estimé avec ta clé : environ ${props.estimateUsd.toFixed(2)} $. Budget restant ce mois-ci : ${props.budgetLeftUsd.toFixed(2)} $.`}{" "}
@@ -96,7 +96,7 @@ export function Moments(props: {
               </span>
             </label>
             {tooExpensive && (
-              <p className="text-sm text-red-400">Cette analyse dépasserait ton budget mensuel. Augmente-le dans Compte.</p>
+              <p className="text-sm text-red-600">Cette analyse dépasserait ton budget mensuel. Augmente-le dans Compte.</p>
             )}
             <button
               className="btn"
@@ -112,25 +112,25 @@ export function Moments(props: {
           </div>
         )}
         {message.error && (
-          <p role="alert" className="text-sm text-red-400">
+          <p role="alert" className="text-sm text-red-600">
             {message.error}
           </p>
         )}
         {analysis.job?.status === "failed" && (
-          <p role="alert" className="text-sm text-red-400">
+          <p role="alert" className="text-sm text-red-600">
             L&apos;analyse a échoué : {analysis.job.error}
           </p>
         )}
 
         {analysis.scores.length > 0 && <Heatmap scores={analysis.scores} duration={props.duration} onSeek={props.onSeek} />}
         {analysis.notes.map((note) => (
-          <p key={note} className="text-xs text-zinc-500">
+          <p key={note} className="text-xs text-slate-500">
             {note}
           </p>
         ))}
 
         {analysis.scores.length > 0 && candidates.length === 0 && !running && (
-          <p className="text-sm text-zinc-500">Aucun moment ne ressort. Tu peux toujours découper à la main.</p>
+          <p className="text-sm text-slate-500">Aucun moment ne ressort. Tu peux toujours découper à la main.</p>
         )}
         {candidates.length > 1 && (
           <div>
@@ -143,22 +143,22 @@ export function Moments(props: {
             >
               Créer les {Math.min(candidates.length, 10)} meilleurs clips d&apos;un coup
             </button>
-            <p className="mt-1 text-xs text-zinc-500">Chaque clip reprend les bornes et le titre du moment, avec le cadrage, les sous-titres et le son réglés plus bas.</p>
+            <p className="mt-1 text-xs text-slate-500">Chaque clip reprend les bornes et le titre du moment, avec le cadrage, les sous-titres et le son réglés plus bas.</p>
           </div>
         )}
         <ul className="space-y-2">
           {candidates.map((c) => (
-            <li key={c.id} className="rounded-xl border border-white/10 p-3">
+            <li key={c.id} className="rounded-xl border border-slate-900/10 p-3">
               <div className="flex items-baseline justify-between gap-3">
                 <p className="min-w-0 truncate font-medium">{c.title}</p>
-                <span className="whitespace-nowrap text-sm text-violet-300" title="Score indicatif, de 0 à 100">
+                <span className="whitespace-nowrap text-sm text-violet-600" title="Score indicatif, de 0 à 100">
                   {c.score} / 100
                 </span>
               </div>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-slate-500">
                 {clock(c.start)} → {clock(c.end)} · {Math.round(c.end - c.start)} s · {c.origin === "claude" ? "proposé par Claude" : "signaux"}
               </p>
-              {c.reason && <p className="mt-1 text-sm text-zinc-300">{c.reason}</p>}
+              {c.reason && <p className="mt-1 text-sm text-slate-600">{c.reason}</p>}
               <div className="mt-2 flex flex-wrap gap-2">
                 <button className="btn-ghost" onClick={() => props.onSeek(c.start)}>
                   Voir

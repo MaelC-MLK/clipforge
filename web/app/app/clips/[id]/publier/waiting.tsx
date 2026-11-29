@@ -11,7 +11,7 @@ export function Waiting() {
     return () => clearInterval(timer);
   }, [router]);
   return (
-    <p role="status" className="card text-sm text-violet-200">
+    <p role="status" className="card text-sm text-violet-700">
       Préparation de la vidéo… Le formulaire de publication s&apos;affiche dès qu&apos;elle est prête.
     </p>
   );

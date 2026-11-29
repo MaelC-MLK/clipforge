@@ -15,12 +15,12 @@ export function ResetRequestForm() {
         <input id="email" name="email" type="email" required autoComplete="email" className="input" />
       </div>
       {state.error && (
-        <p role="alert" className="text-sm text-red-400">
+        <p role="alert" className="text-sm text-red-600">
           {state.error}
         </p>
       )}
       {state.ok && (
-        <p role="status" className="text-sm text-emerald-400">
+        <p role="status" className="text-sm text-emerald-600">
           {state.ok}
         </p>
       )}
@@ -49,7 +49,7 @@ export function NewPasswordForm({ token }: { token: string }) {
         <input id="confirm" name="confirm" type="password" required autoComplete="new-password" className="input" />
       </div>
       {state.error && (
-        <p role="alert" className="text-sm text-red-400">
+        <p role="alert" className="text-sm text-red-600">
           {state.error}
         </p>
       )}

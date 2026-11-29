@@ -39,7 +39,7 @@ export function Series({ clips, accounts }: { clips: Clip[]; accounts: { id: str
     return (
       <div className="card flex flex-wrap items-center gap-3">
         <p className="flex-1 text-sm">
-          <span className="font-semibold">{ready.length} vidéos prêtes.</span> <span className="text-zinc-400">Programme-les toutes d&apos;un coup, avec un rythme de sortie.</span>
+          <span className="font-semibold">{ready.length} vidéos prêtes.</span> <span className="text-slate-500">Programme-les toutes d&apos;un coup, avec un rythme de sortie.</span>
         </p>
         <button
           type="button"
@@ -69,9 +69,9 @@ export function Series({ clips, accounts }: { clips: Clip[]; accounts: { id: str
           <div>
             <p className="label">Comptes</p>
             {accounts.length === 0 ? (
-              <p className="text-sm text-zinc-400">
+              <p className="text-sm text-slate-500">
                 Aucun réseau connecté.{" "}
-                <Link href="/app/reseaux" className="text-violet-300 hover:underline">
+                <Link href="/app/reseaux" className="text-violet-600 hover:underline">
                   Connecter un réseau
                 </Link>
               </p>
@@ -85,7 +85,7 @@ export function Series({ clips, accounts }: { clips: Clip[]; accounts: { id: str
                       type="button"
                       aria-pressed={on}
                       onClick={() => setSelected(on ? selected.filter((id) => id !== a.id) : [...selected, a.id])}
-                      className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition ${on ? "border-violet-400/60 bg-violet-500/15 text-white" : "border-white/10 text-zinc-400"}`}
+                      className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition ${on ? "border-violet-400/60 bg-violet-500/15 text-slate-900" : "border-slate-900/10 text-slate-500"}`}
                     >
                       <span className={`h-2 w-2 rounded-full ${PROVIDER_DOTS[a.provider]}`} />
                       {a.name}
@@ -105,14 +105,14 @@ export function Series({ clips, accounts }: { clips: Clip[]; accounts: { id: str
 
           <div className="space-y-3">
             <p className="label">Rythme</p>
-            <div className="flex rounded-xl border border-white/10 bg-white/5 p-1 text-sm">
+            <div className="flex rounded-xl border border-slate-900/10 bg-slate-900/5 p-1 text-sm">
               {(
                 [
                   ["daily", "Chaque jour à heure fixe"],
                   ["interval", "Toutes les X heures"],
                 ] as const
               ).map(([v, label]) => (
-                <button key={v} type="button" onClick={() => setMode(v)} className={`flex-1 rounded-lg px-3 py-1.5 transition ${mode === v ? "bg-violet-600 text-white" : "text-zinc-400 hover:text-white"}`}>
+                <button key={v} type="button" onClick={() => setMode(v)} className={`flex-1 rounded-lg px-3 py-1.5 transition ${mode === v ? "bg-violet-600 text-white" : "text-slate-500 hover:text-white"}`}>
                   {label}
                 </button>
               ))}
@@ -129,7 +129,7 @@ export function Series({ clips, accounts }: { clips: Clip[]; accounts: { id: str
                       className="input !w-auto"
                     />
                     {times.length > 1 && (
-                      <button type="button" aria-label="Retirer cette heure" className="px-1 text-zinc-500 hover:text-white" onClick={() => setTimes(times.filter((_, j) => j !== i))}>
+                      <button type="button" aria-label="Retirer cette heure" className="px-1 text-slate-500 hover:text-slate-900" onClick={() => setTimes(times.filter((_, j) => j !== i))}>
                         ×
                       </button>
                     )}
@@ -159,7 +159,7 @@ export function Series({ clips, accounts }: { clips: Clip[]; accounts: { id: str
               Texte ajouté sous le titre de chaque vidéo (facultatif)
             </label>
             <textarea id="seriesText" rows={3} maxLength={1500} value={text} onChange={(e) => setText(e.target.value)} placeholder="#gaming #clip" className="input" />
-            <p className="mt-1 text-xs text-zinc-500">Le titre de chaque post est le nom du clip. Sur X, le tout est coupé à 280 caractères.</p>
+            <p className="mt-1 text-xs text-slate-500">Le titre de chaque post est le nom du clip. Sur X, le tout est coupé à 280 caractères.</p>
           </div>
         </div>
 
@@ -168,7 +168,7 @@ export function Series({ clips, accounts }: { clips: Clip[]; accounts: { id: str
             <p className="label !mb-0">
               Ordre de sortie · {list.length} / {ready.length}
             </p>
-            <button type="button" className="text-xs text-violet-300 hover:underline" onClick={() => setChosen(chosen.length === ready.length ? [] : ready.map((c) => c.id))}>
+            <button type="button" className="text-xs text-violet-600 hover:underline" onClick={() => setChosen(chosen.length === ready.length ? [] : ready.map((c) => c.id))}>
               {chosen.length === ready.length ? "Tout décocher" : "Tout cocher"}
             </button>
           </div>
@@ -178,15 +178,15 @@ export function Series({ clips, accounts }: { clips: Clip[]; accounts: { id: str
               const slot = on ? slots[list.indexOf(c)] : undefined;
               return (
                 <li key={c.id}>
-                  <label className={`flex cursor-pointer items-center gap-3 rounded-lg p-1.5 transition ${on ? "bg-white/5" : "opacity-50 hover:opacity-80"}`}>
+                  <label className={`flex cursor-pointer items-center gap-3 rounded-lg p-1.5 transition ${on ? "bg-slate-900/5" : "opacity-50 hover:opacity-80"}`}>
                     <input type="checkbox" className="h-4 w-4 accent-violet-500" checked={on} onChange={() => setChosen(on ? chosen.filter((id) => id !== c.id) : [...chosen, c.id])} />
                     {/* eslint-disable-next-line @next/next/no-img-element -- miniature servie par notre route, pas d'optimisation utile */}
                     <img src={`/api/clips/${c.id}/thumb`} alt="" className="h-12 w-7 shrink-0 rounded bg-black object-cover" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm">{c.title}</span>
-                      {c.posts > 0 && <span className="text-xs text-zinc-500">déjà programmée ou publiée</span>}
+                      {c.posts > 0 && <span className="text-xs text-slate-500">déjà programmée ou publiée</span>}
                     </span>
-                    <span className="shrink-0 text-xs font-medium capitalize text-violet-300">{slot ? fmt(slot) : ""}</span>
+                    <span className="shrink-0 text-xs font-medium capitalize text-violet-600">{slot ? fmt(slot) : ""}</span>
                   </label>
                 </li>
               );
@@ -195,7 +195,7 @@ export function Series({ clips, accounts }: { clips: Clip[]; accounts: { id: str
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-white/10 pt-4">
+      <div className="flex flex-wrap items-center gap-3 border-t border-slate-900/10 pt-4">
         <button
           type="button"
           className="btn"
@@ -210,9 +210,9 @@ export function Series({ clips, accounts }: { clips: Clip[]; accounts: { id: str
         >
           {pending ? "Programmation…" : `Programmer ${list.length} vidéo${list.length > 1 ? "s" : ""}`}
         </button>
-        {slots.length > 0 && <span className="text-sm text-zinc-400">De {fmt(slots[0])} à {fmt(slots[slots.length - 1])}</span>}
+        {slots.length > 0 && <span className="text-sm text-slate-500">De {fmt(slots[0])} à {fmt(slots[slots.length - 1])}</span>}
         {message.ok && (
-          <span role="status" className="text-sm text-emerald-400">
+          <span role="status" className="text-sm text-emerald-600">
             {message.ok}{" "}
             <Link href="/app/calendrier" className="underline">
               Ouvrir le calendrier
@@ -220,7 +220,7 @@ export function Series({ clips, accounts }: { clips: Clip[]; accounts: { id: str
           </span>
         )}
         {message.error && (
-          <span role="alert" className="text-sm text-red-400">
+          <span role="alert" className="text-sm text-red-600">
             {message.error}
           </span>
         )}

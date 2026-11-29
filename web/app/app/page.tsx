@@ -44,48 +44,76 @@ export default async function HomePage() {
     }),
     db.account.count({ where: { userId: user.id } }),
   ]);
+  const [published, scheduled] = await Promise.all([
+    db.publication.count({ where: { userId: user.id, status: "published" } }),
+    db.publication.count({ where: { userId: user.id, status: "scheduled" } }),
+  ]);
 
   const todo = [
-    working > 0 && { href: "/app/videos", text: `${working} import${working > 1 ? "s" : ""} ou rendu${working > 1 ? "s" : ""} en cours`, tone: "text-violet-300" },
-    ready > 0 && { href: "/app/videos", text: `${ready} vidéo${ready > 1 ? "s" : ""} prête${ready > 1 ? "s" : ""}, jamais publiée${ready > 1 ? "s" : ""}`, tone: "text-emerald-300" },
-    failed > 0 && { href: "/app/calendrier", text: `${failed} publication${failed > 1 ? "s" : ""} en échec`, tone: "text-red-400" },
-    accounts === 0 && { href: "/app/reseaux", text: "Aucun réseau connecté : connecte YouTube, TikTok, Instagram ou X", tone: "text-amber-300" },
+    working > 0 && { href: "/app/videos", text: `${working} import${working > 1 ? "s" : ""} ou rendu${working > 1 ? "s" : ""} en cours`, tone: "text-violet-600" },
+    ready > 0 && { href: "/app/videos", text: `${ready} vidéo${ready > 1 ? "s" : ""} prête${ready > 1 ? "s" : ""}, jamais publiée${ready > 1 ? "s" : ""}`, tone: "text-emerald-600" },
+    failed > 0 && { href: "/app/calendrier", text: `${failed} publication${failed > 1 ? "s" : ""} en échec`, tone: "text-red-600" },
+    accounts === 0 && { href: "/app/reseaux", text: "Aucun réseau connecté : connecte YouTube, TikTok, Instagram ou X", tone: "text-amber-600" },
   ].filter((x): x is { href: string; text: string; tone: string } => Boolean(x));
 
+  const [fast, cut, reco] = PATHS;
+  const icon = (d: string, cls = "h-5 w-5") => (
+    <svg viewBox="0 0 24 24" className={cls} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+  const stat = (value: number, label: string, tone: string) => (
+    <div className="card flex flex-col justify-between">
+      <span className={`text-4xl font-bold tracking-tight ${tone}`}>{value}</span>
+      <span className="text-sm text-slate-500">{label}</span>
+    </div>
+  );
+
+  // Grille bento : des tuiles de tailles différentes, la plus utile en plus grand.
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
         <h1 className="page-title">Que veux-tu faire ?</h1>
-        <p className="mt-1 text-sm text-zinc-400">Trois façons de créer. Tout ce qui est rendu arrive dans Vidéos prêtes, puis part sur le Calendrier.</p>
+        <p className="mt-1 text-sm text-slate-500">Tout ce qui est rendu arrive dans Vidéos prêtes, puis part sur le Calendrier.</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        {PATHS.map((p) => (
-          <Link key={p.href} href={p.href} className="card group flex flex-col gap-3 transition hover:-translate-y-0.5 hover:border-violet-400/40">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-blue-600 shadow-lg shadow-violet-950/50">
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d={p.icon} />
-              </svg>
+      <div className="grid auto-rows-[minmax(8.5rem,auto)] grid-cols-2 gap-4 lg:grid-cols-4">
+        <Link href={fast.href} className="tile-accent group col-span-2 row-span-2 flex flex-col justify-between p-6 transition hover:-translate-y-0.5">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20 backdrop-blur">{icon(fast.icon, "h-6 w-6")}</span>
+          <span>
+            <span className="block text-3xl font-bold tracking-tight">{fast.title}</span>
+            <span className="mt-2 block max-w-sm text-white/80">{fast.text}</span>
+            <span className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-white/90 px-4 py-2 text-sm font-semibold text-violet-700 transition group-hover:bg-white">
+              {fast.action} →
             </span>
-            <h2 className="text-lg font-semibold">{p.title}</h2>
-            <p className="flex-1 text-sm text-zinc-400">{p.text}</p>
-            <span className="text-sm font-medium text-violet-300 group-hover:text-violet-200">{p.action} →</span>
+          </span>
+        </Link>
+
+        {[cut, reco].map((p) => (
+          <Link key={p.href} href={p.href} className="card group col-span-2 flex items-start gap-4 transition hover:-translate-y-0.5 sm:col-span-1 lg:col-span-1">
+            <span className="flex flex-col gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">{icon(p.icon)}</span>
+              <span className="text-lg font-semibold">{p.title}</span>
+              <span className="text-sm text-slate-500">{p.text}</span>
+              <span className="text-sm font-medium text-violet-600 group-hover:text-violet-700">{p.action} →</span>
+            </span>
           </Link>
         ))}
-      </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="card space-y-3">
+        {stat(ready, `vidéo${ready > 1 ? "s" : ""} prête${ready > 1 ? "s" : ""} à publier`, "text-emerald-600")}
+        {stat(scheduled, `publication${scheduled > 1 ? "s" : ""} programmée${scheduled > 1 ? "s" : ""}`, "text-violet-600")}
+
+        <section className="card col-span-2 space-y-3">
           <h2 className="font-semibold">À faire</h2>
           {todo.length === 0 ? (
-            <p className="text-sm text-zinc-400">Rien en attente.</p>
+            <p className="text-sm text-slate-500">Rien en attente.</p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="space-y-1.5">
               {todo.map((t) => (
                 <li key={t.text}>
-                  <Link href={t.href} className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-white/5 ${t.tone}`}>
+                  <Link href={t.href} className={`flex items-center justify-between rounded-2xl bg-white/60 px-3 py-2 text-sm transition hover:bg-white ${t.tone}`}>
                     {t.text}
-                    <span className="text-zinc-500">→</span>
+                    <span className="text-slate-400">→</span>
                   </Link>
                 </li>
               ))}
@@ -93,22 +121,22 @@ export default async function HomePage() {
           )}
         </section>
 
-        <section className="card space-y-3">
+        <section className="card col-span-2 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Prochaines publications</h2>
-            <Link href="/app/calendrier" className="text-xs text-violet-300 hover:text-violet-200">
+            <Link href="/app/calendrier" className="text-xs font-medium text-violet-600 hover:text-violet-700">
               Calendrier →
             </Link>
           </div>
           {next.length === 0 ? (
-            <p className="text-sm text-zinc-400">Aucune publication programmée.</p>
+            <p className="text-sm text-slate-500">Aucune publication programmée.</p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="space-y-1.5">
               {next.map((p) => (
-                <li key={p.id} className="flex items-center gap-3 text-sm">
-                  <span className={`h-2 w-2 shrink-0 rounded-full ${isProvider(p.account.provider) ? PROVIDER_DOTS[p.account.provider] : "bg-zinc-500"}`} />
+                <li key={p.id} className="flex items-center gap-3 rounded-2xl bg-white/60 px-3 py-2 text-sm">
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${isProvider(p.account.provider) ? PROVIDER_DOTS[p.account.provider] : "bg-slate-400"}`} />
                   <span className="min-w-0 flex-1 truncate">{p.clip.title}</span>
-                  <span className="shrink-0 text-xs text-zinc-500">
+                  <span className="shrink-0 text-xs text-slate-500">
                     {p.scheduledAt.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" })}
                   </span>
                 </li>
@@ -116,6 +144,9 @@ export default async function HomePage() {
             </ul>
           )}
         </section>
+
+        {stat(published, `publication${published > 1 ? "s" : ""} en ligne`, "text-blue-600")}
+        {stat(accounts, `réseau${accounts > 1 ? "x" : ""} connecté${accounts > 1 ? "s" : ""}`, "text-slate-900")}
       </div>
     </div>
   );

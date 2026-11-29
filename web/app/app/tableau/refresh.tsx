@@ -10,7 +10,7 @@ export function RefreshStats() {
   return (
     <span className="flex items-center gap-3">
       {message && (
-        <span role="status" className="text-xs text-zinc-400">
+        <span role="status" className="text-xs text-slate-500">
           {message}
         </span>
       )}

@@ -78,8 +78,8 @@ export function SideNav({ failed }: { failed: number }) {
       href={item.href}
       title={item.hint}
       aria-current={active(item) ? "page" : undefined}
-      className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition ${
-        active(item) ? "bg-gradient-to-r from-violet-600/25 to-blue-600/5 font-medium text-white shadow-[inset_2px_0_0_#8b5cf6]" : "text-zinc-400 hover:bg-white/5 hover:text-white"
+      className={`flex items-center gap-3 rounded-2xl px-3 py-2 text-sm transition ${
+        active(item) ? "bg-white/90 font-medium text-violet-700 shadow-[0_1px_2px_rgb(15_23_42/0.08),inset_0_1px_0_white]" : "text-slate-500 hover:bg-slate-900/5 hover:text-slate-900"
       }`}
     >
       <Icon d={item.icon} />
@@ -91,11 +91,11 @@ export function SideNav({ failed }: { failed: number }) {
     <nav aria-label="Navigation principale" className="flex-1 space-y-4 overflow-y-auto px-3">
       {SECTIONS.map((s) => (
         <div key={s.title || "home"} className="space-y-0.5">
-          {s.title && <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{s.title}</p>}
+          {s.title && <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{s.title}</p>}
           {s.items.map(link)}
         </div>
       ))}
-      <div className="space-y-0.5 border-t border-white/10 pt-3">{link(ACCOUNT)}</div>
+      <div className="space-y-0.5 border-t border-slate-900/10 pt-3">{link(ACCOUNT)}</div>
     </nav>
   );
 }
@@ -110,18 +110,18 @@ export function MobileNav({ failed }: { failed: number }) {
   return (
     <>
       {open && (
-        <div className="fixed inset-0 z-30 bg-black/60" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 z-30 bg-slate-900/30 backdrop-blur-sm" onClick={() => setOpen(false)}>
           <nav
             aria-label="Autres onglets"
-            className="absolute inset-x-3 bottom-20 space-y-1 rounded-2xl border border-white/10 bg-[#100e1c] p-2 shadow-2xl"
+            className="absolute inset-x-3 bottom-20 space-y-1 rounded-2xl border border-slate-900/10 bg-white/90 backdrop-blur-xl p-2 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {more.map((i) => (
-              <Link key={i.href} href={i.href} onClick={() => setOpen(false)} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${active(i) ? "bg-white/10 text-white" : "text-zinc-300"}`}>
+              <Link key={i.href} href={i.href} onClick={() => setOpen(false)} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${active(i) ? "bg-slate-900/10 text-slate-900" : "text-slate-600"}`}>
                 <Icon d={i.icon} />
                 <span className="flex-1">
                   <span className="block text-sm font-medium">{i.label}</span>
-                  <span className="block text-xs text-zinc-500">{i.hint}</span>
+                  <span className="block text-xs text-slate-500">{i.hint}</span>
                 </span>
                 {i.href === "/app/calendrier" && failed > 0 && <Badge count={failed} />}
               </Link>
@@ -137,7 +137,7 @@ export function MobileNav({ failed }: { failed: number }) {
               key={href}
               href={href}
               aria-current={active(item) ? "page" : undefined}
-              className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] ${active(item) ? "text-violet-300" : "text-zinc-400"}`}
+              className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] ${active(item) ? "text-violet-600" : "text-slate-500"}`}
             >
               <Icon d={item.icon} />
               {item.label === "Vidéos prêtes" ? "Vidéos" : item.label}
@@ -148,7 +148,7 @@ export function MobileNav({ failed }: { failed: number }) {
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className={`relative flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] ${open || moreActive ? "text-violet-300" : "text-zinc-400"}`}
+          className={`relative flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] ${open || moreActive ? "text-violet-600" : "text-slate-500"}`}
         >
           <Icon d={ICONS.menu} />
           Menu

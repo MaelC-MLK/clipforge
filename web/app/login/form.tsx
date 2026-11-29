@@ -29,7 +29,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           autoComplete={creating ? "new-password" : "current-password"}
           className="input"
         />
-        {creating && <p className="mt-1 text-xs text-zinc-500">{MIN_PASSWORD} caractères au moins. Une phrase longue vaut mieux qu&apos;un mot compliqué.</p>}
+        {creating && <p className="mt-1 text-xs text-slate-500">{MIN_PASSWORD} caractères au moins. Une phrase longue vaut mieux qu&apos;un mot compliqué.</p>}
       </div>
       {creating && (
         <div>
@@ -40,7 +40,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </div>
       )}
       {state.error && (
-        <p role="alert" className="text-sm text-red-400">
+        <p role="alert" className="text-sm text-red-600">
           {state.error}
         </p>
       )}

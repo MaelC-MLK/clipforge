@@ -26,7 +26,7 @@ export default async function CalendarPage() {
     <div className="space-y-5">
       <div>
         <h1 className="page-title">Calendrier</h1>
-        <p className="mt-1 text-sm text-zinc-400">Clique sur un jour pour voir ses publications ou y programmer une vidéo de ta réserve.</p>
+        <p className="mt-1 text-sm text-slate-500">Clique sur un jour pour voir ses publications ou y programmer une vidéo de ta réserve.</p>
       </div>
       <Calendar
         reserve={clips

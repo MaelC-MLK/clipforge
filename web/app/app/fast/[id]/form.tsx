@@ -23,7 +23,7 @@ function Choice<T extends string>({ value, options, onChange }: { value: T; opti
           type="button"
           onClick={() => onChange(v)}
           className={`flex-1 rounded-lg border px-3 py-1.5 text-sm transition ${
-            value === v ? "border-violet-400/50 bg-violet-500/20 text-white" : "border-white/10 text-zinc-400 hover:text-white"
+            value === v ? "border-violet-400/50 bg-violet-500/20 text-slate-900" : "border-slate-900/10 text-slate-500 hover:text-slate-900"
           }`}
         >
           {label}
@@ -51,7 +51,7 @@ export function FastForm({ sourceId, title: initialTitle, duration, music }: { s
   return (
     <div className="grid items-start gap-6 md:grid-cols-[auto_1fr]">
       {/* Aperçu approximatif : recadrage centré et position du texte, le rendu final se fait sur le serveur. */}
-      <div className="relative mx-auto aspect-[9/16] w-56 overflow-hidden rounded-2xl bg-black shadow-xl shadow-violet-950/50 sm:w-64">
+      <div className="relative mx-auto aspect-[9/16] w-56 overflow-hidden rounded-2xl bg-black shadow-xl shadow-violet-500/25 sm:w-64">
         <video src={`/api/sources/${sourceId}/video`} className="h-full w-full object-cover" muted autoPlay loop playsInline />
         <HookPreview text={edit.hook} style={edit.hookStyle} scale={240 / 1080} />
         {edit.subtitles && (
@@ -69,7 +69,7 @@ export function FastForm({ sourceId, title: initialTitle, duration, music }: { s
             Nom du clip
           </label>
           <input id="fastTitle" className="input" maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} />
-          <p className="mt-1 text-xs text-zinc-500">Repris comme titre YouTube ; tu le modifies encore à l&apos;étape suivante.</p>
+          <p className="mt-1 text-xs text-slate-500">Repris comme titre YouTube ; tu le modifies encore à l&apos;étape suivante.</p>
         </div>
 
         <div className="space-y-2">
@@ -105,7 +105,7 @@ export function FastForm({ sourceId, title: initialTitle, duration, music }: { s
             ]}
             onChange={(v) => set("crop", v)}
           />
-          <p className="text-xs text-zinc-500">Une vidéo déjà verticale reste telle quelle.</p>
+          <p className="text-xs text-slate-500">Une vidéo déjà verticale reste telle quelle.</p>
         </div>
 
         <div className="space-y-2">
@@ -143,7 +143,7 @@ export function FastForm({ sourceId, title: initialTitle, duration, music }: { s
         )}
 
         {error && (
-          <p role="alert" className="text-sm text-red-400">
+          <p role="alert" className="text-sm text-red-600">
             {error}
           </p>
         )}

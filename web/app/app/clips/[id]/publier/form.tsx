@@ -83,11 +83,11 @@ export function PublishForm(props: {
             {pending === "meta" ? "Claude écrit…" : meta ? "Réécrire avec Claude" : "Proposer avec Claude"}
           </button>
         </div>
-        <p className="text-xs text-zinc-500">Un appel à Claude avec ta clé, de l&apos;ordre d&apos;un centime. Tout reste modifiable.</p>
+        <p className="text-xs text-slate-500">Un appel à Claude avec ta clé, de l&apos;ordre d&apos;un centime. Tout reste modifiable.</p>
         {meta && (
-          <p className="rounded-xl border border-white/10 p-3 text-sm">
-            <span className="font-medium text-violet-300">Potentiel estimé : {meta.viralScore} / 100.</span> {meta.viralReason}{" "}
-            <span className="text-zinc-500">Estimation indicative, pas une prédiction.</span>
+          <p className="rounded-xl border border-slate-900/10 p-3 text-sm">
+            <span className="font-medium text-violet-600">Potentiel estimé : {meta.viralScore} / 100.</span> {meta.viralReason}{" "}
+            <span className="text-slate-500">Estimation indicative, pas une prédiction.</span>
           </p>
         )}
         {field("tiktok", "TikTok : légende", 4, 2200)}
@@ -100,9 +100,9 @@ export function PublishForm(props: {
       <section className="card space-y-3">
         <h2 className="font-medium">Comptes</h2>
         {props.accounts.length === 0 && (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-slate-500">
             Aucun compte connecté.{" "}
-            <Link href="/app/reseaux" className="text-violet-400 underline">
+            <Link href="/app/reseaux" className="text-violet-600 underline">
               Connecter un réseau
             </Link>
           </p>
@@ -124,7 +124,7 @@ export function PublishForm(props: {
               <input type="checkbox" className="h-4 w-4" checked={kids} onChange={(e) => setKids(e.target.checked)} />
               YouTube : vidéo conçue pour les enfants
             </label>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-slate-500">
               À cocher si le contenu s&apos;adresse d&apos;abord aux enfants. YouTube désactive alors les commentaires et les publicités personnalisées
               sur cette vidéo.
             </p>
@@ -136,7 +136,7 @@ export function PublishForm(props: {
               Son TikTok à ajouter (facultatif)
             </label>
             <input id="sound" value={sound} onChange={(e) => setSound(e.target.value)} maxLength={100} placeholder="Nom du son dans TikTok" className="input" />
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-slate-500">
               TikTok ne laisse aucune application choisir un son de sa bibliothèque. Si tu remplis ce champ, la vidéo part en brouillon dans
               ta boîte de réception TikTok : tu l&apos;ouvres dans l&apos;appli, tu ajoutes ce son et tu publies. Pense à faire le rendu du clip
               sans musique pour ne pas doubler le son. 5 brouillons en attente au plus.
@@ -152,15 +152,15 @@ export function PublishForm(props: {
             Date et heure de publication (ton fuseau horaire)
           </label>
           <input id="when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="input" />
-          <p className="mt-1 text-xs text-zinc-500">Une date passée publie tout de suite.</p>
+          <p className="mt-1 text-xs text-slate-500">Une date passée publie tout de suite.</p>
         </div>
         {message.error && (
-          <p role="alert" className="text-sm text-red-400">
+          <p role="alert" className="text-sm text-red-600">
             {message.error}
           </p>
         )}
         {message.ok && (
-          <p role="status" className="text-sm text-emerald-400">
+          <p role="status" className="text-sm text-emerald-600">
             {message.ok}{" "}
             {message.ok.includes("planifiée") && (
               <Link href="/app/calendrier" className="underline">

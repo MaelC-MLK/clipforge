@@ -16,7 +16,7 @@ const STATUS: Record<string, string> = {
   rendering: "Rendu",
   rendered: "Prêt à publier",
 };
-const TONE: Record<string, string> = { error: "text-red-400", ready: "text-emerald-400", rendered: "text-emerald-400" };
+const TONE: Record<string, string> = { error: "text-red-600", ready: "text-emerald-600", rendered: "text-emerald-600" };
 
 function formatDuration(seconds: number | null) {
   if (!seconds) return "";
@@ -28,7 +28,7 @@ function formatDuration(seconds: number | null) {
 function Badge({ status, progress }: { status: string; progress: number }) {
   const busy = status === "downloading" || status === "analyzing" || status === "rendering";
   return (
-    <span className={`badge ${TONE[status] ?? "text-violet-300"}`}>
+    <span className={`badge ${TONE[status] ?? "text-violet-600"}`}>
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {STATUS[status] ?? status}
       {busy && ` ${progress} %`}
@@ -37,7 +37,7 @@ function Badge({ status, progress }: { status: string; progress: number }) {
 }
 
 const Bar = ({ progress }: { progress: number }) => (
-  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-900/10" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
     <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-blue-500 transition-all" style={{ width: `${progress}%` }} />
   </div>
 );
@@ -70,7 +70,7 @@ export function Library({ initial, view }: { initial: LibraryState; view: "sourc
     }
   }, [sources, clips]);
 
-  const empty = (text: string) => <p className="rounded-2xl border border-dashed border-white/15 px-5 py-10 text-center text-sm text-zinc-400">{text}</p>;
+  const empty = (text: string) => <p className="rounded-2xl border border-dashed border-slate-900/15 px-5 py-10 text-center text-sm text-slate-500">{text}</p>;
 
   return (
     <div className="space-y-6">
@@ -78,7 +78,7 @@ export function Library({ initial, view }: { initial: LibraryState; view: "sourc
         <>
           <div>
             <h1 className="page-title">Découper</h1>
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-1 text-sm text-slate-500">
               Importe une longue vidéo (live, VOD, reportage), puis ouvre-la pour en tirer des clips : à la main, par l&apos;analyse des
               meilleurs moments ou en découpage automatique. Les clips rendus arrivent dans Vidéos prêtes.
             </p>
@@ -88,9 +88,9 @@ export function Library({ initial, view }: { initial: LibraryState; view: "sourc
               <UrlForm />
               <UploadForm />
             </div>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-slate-500">
               Vidéo courte déjà montée ? Passe plutôt par{" "}
-              <Link href="/app/fast" className="text-violet-300 hover:underline">
+              <Link href="/app/fast" className="text-violet-600 hover:underline">
                 Fast clip
               </Link>
               . Rappel : n&apos;importe que du contenu dont tu détiens les droits ou l&apos;autorisation du créateur.
@@ -101,7 +101,7 @@ export function Library({ initial, view }: { initial: LibraryState; view: "sourc
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex-1">
             <h1 className="page-title">Vidéos prêtes</h1>
-            <p className="mt-1 text-sm text-zinc-400">Tous tes clips rendus, à publier, programmer ou télécharger.</p>
+            <p className="mt-1 text-sm text-slate-500">Tous tes clips rendus, à publier, programmer ou télécharger.</p>
           </div>
           {rendering > 0 && (
             <ConfirmButton confirm={`Annuler ${rendering} rendu${rendering > 1 ? "s" : ""} ?`} onConfirm={() => cancelRenders()}>
@@ -121,7 +121,7 @@ export function Library({ initial, view }: { initial: LibraryState; view: "sourc
         {view === "sources" && (
           <>
             <h2 className="mb-3 text-lg font-semibold">
-              Mes sources <span className="text-sm font-normal text-zinc-500">· {raw.length}</span>
+              Mes sources <span className="text-sm font-normal text-slate-500">· {raw.length}</span>
             </h2>
             {raw.length === 0 && empty("Aucune source pour l'instant. Importe une longue vidéo ci-dessus.")}
             <ul className="space-y-2">
@@ -130,7 +130,7 @@ export function Library({ initial, view }: { initial: LibraryState; view: "sourc
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{s.title}</p>
-                      <p className="text-xs text-zinc-500">
+                      <p className="text-xs text-slate-500">
                         {s.kind} {formatDuration(s.duration) && `· ${formatDuration(s.duration)}`}
                         {s.sizeBytes > 0 && ` · ${(s.sizeBytes / 1024 ** 2).toFixed(0)} Mo`}
                       </p>
@@ -168,7 +168,7 @@ export function Library({ initial, view }: { initial: LibraryState; view: "sourc
                     </button>
                   </div>
                   {(s.status === "downloading" || s.status === "analyzing") && <Bar progress={s.progress} />}
-                  {s.error && <p className="mt-2 text-sm text-red-400">{s.error}</p>}
+                  {s.error && <p className="mt-2 text-sm text-red-600">{s.error}</p>}
                   {playing === s.id && <video className="mt-3 max-h-96 w-full rounded-xl bg-black" src={`/api/sources/${s.id}/video`} controls autoPlay />}
                 </li>
               ))}
@@ -187,7 +187,7 @@ export function Library({ initial, view }: { initial: LibraryState; view: "sourc
                     <Badge status={s.status === "ready" ? "analyzing" : s.status} progress={s.progress} />
                   </div>
                   {(s.status === "downloading" || s.status === "analyzing") && <Bar progress={s.progress} />}
-                  {(s.error || errors[s.id]) && <p className="mt-2 text-sm text-red-400">{s.error || errors[s.id]}</p>}
+                  {(s.error || errors[s.id]) && <p className="mt-2 text-sm text-red-600">{s.error || errors[s.id]}</p>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {errors[s.id] && (
                       <Link href={`/app/sources/${s.id}`} className="btn-ghost">
@@ -207,17 +207,17 @@ export function Library({ initial, view }: { initial: LibraryState; view: "sourc
                       // eslint-disable-next-line @next/next/no-img-element -- miniature servie par notre route, pas d'optimisation utile
                       <img src={`/api/clips/${c.id}/thumb`} alt="" className="h-28 w-[3.9375rem] shrink-0 rounded-lg bg-black object-cover" />
                     ) : (
-                      <div className="h-28 w-[3.9375rem] shrink-0 rounded-lg bg-white/5" />
+                      <div className="h-28 w-[3.9375rem] shrink-0 rounded-lg bg-slate-900/5" />
                     )}
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <p className="truncate font-medium">{c.title}</p>
-                      <p className="truncate text-xs text-zinc-500">
+                      <p className="truncate text-xs text-slate-500">
                         {formatDuration(c.seconds)} · {c.fromFinal ? "vidéo importée" : `clip de « ${c.sourceTitle} »`}
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         <Badge status={c.status} progress={c.progress} />
                         {c.posts > 0 && (
-                          <span className="badge text-zinc-300">
+                          <span className="badge text-slate-600">
                             {c.posts} publication{c.posts > 1 ? "s" : ""}
                           </span>
                         )}
@@ -225,7 +225,7 @@ export function Library({ initial, view }: { initial: LibraryState; view: "sourc
                     </div>
                   </div>
                   {c.status === "rendering" && <Bar progress={c.progress} />}
-                  {c.error && <p className="mt-2 text-sm text-red-400">{c.error}</p>}
+                  {c.error && <p className="mt-2 text-sm text-red-600">{c.error}</p>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {c.status === "rendered" && (
                       <>
@@ -277,9 +277,9 @@ function UrlForm() {
         Depuis une URL
       </label>
       <input id="url" name="url" type="url" required placeholder="https://www.youtube.com/watch?v=…" className="input" />
-      <p className="text-xs text-zinc-500">YouTube, VOD Twitch, VOD Kick ou tout site supporté par yt-dlp. La vidéo est téléchargée et gardée dans ton espace.</p>
+      <p className="text-xs text-slate-500">YouTube, VOD Twitch, VOD Kick ou tout site supporté par yt-dlp. La vidéo est téléchargée et gardée dans ton espace.</p>
       {state.error && (
-        <p role="alert" className="text-sm text-red-400">
+        <p role="alert" className="text-sm text-red-600">
           {state.error}
         </p>
       )}
@@ -316,12 +316,12 @@ function UploadForm() {
         accept={VIDEO_EXT.join(",")}
         disabled={percent !== null}
         onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
-        className="block w-full text-sm text-zinc-300 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-zinc-100 hover:file:bg-white/15"
+        className="block w-full text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-slate-900/10 file:px-3 file:py-2 file:text-slate-800 hover:file:bg-slate-900/15"
       />
-      <p className="text-xs text-zinc-500">Formats : {VIDEO_EXT.join(", ")}. Les gros fichiers sont envoyés par morceaux.</p>
-      {percent !== null && <p className="text-sm text-violet-300">Envoi… {percent} %</p>}
+      <p className="text-xs text-slate-500">Formats : {VIDEO_EXT.join(", ")}. Les gros fichiers sont envoyés par morceaux.</p>
+      {percent !== null && <p className="text-sm text-violet-600">Envoi… {percent} %</p>}
       {error && (
-        <p role="alert" className="text-sm text-red-400">
+        <p role="alert" className="text-sm text-red-600">
           {error}
         </p>
       )}

@@ -14,22 +14,22 @@ export default async function SignupPage() {
         <h1 className="mt-6 text-2xl font-bold">Créer un compte</h1>
         {signupsOpen() ? (
           <>
-            <p className="mt-1 text-sm text-zinc-400">
+            <p className="mt-1 text-sm text-slate-500">
               Gratuit. Tu peux importer, monter et exporter tout de suite ; la clé Claude s&apos;ajoute ensuite, quand tu veux l&apos;analyse
               automatique.
             </p>
             <AuthForm mode="signup" />
           </>
         ) : (
-          <p className="mt-3 text-sm text-zinc-300">Hooklip est encore en préparation : les inscriptions ouvriront bientôt.</p>
+          <p className="mt-3 text-sm text-slate-600">Hooklip est encore en préparation : les inscriptions ouvriront bientôt.</p>
         )}
-        <p className="mt-6 text-sm text-zinc-400">
+        <p className="mt-6 text-sm text-slate-500">
           Déjà inscrit ?{" "}
-          <Link href="/login" className="font-medium text-violet-300 hover:text-violet-200">
+          <Link href="/login" className="font-medium text-violet-600 hover:text-violet-700">
             Se connecter
           </Link>
         </p>
-        <p className="mt-3 text-xs text-zinc-500">
+        <p className="mt-3 text-xs text-slate-500">
           Ton mot de passe est haché, jamais stocké en clair. N&apos;importe que du contenu dont tu détiens les droits.
         </p>
       </div>

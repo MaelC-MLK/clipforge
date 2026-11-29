@@ -14,7 +14,7 @@ export default async function FastPage() {
     <div className="space-y-6">
       <div>
         <h1 className="page-title">Fast clip</h1>
-        <p className="mt-1 text-sm text-zinc-400">
+        <p className="mt-1 text-sm text-slate-500">
           Une vidéo déjà à la bonne durée : ajoute un titre, deux ou trois réglages, et programme-la. Pas de découpe.
         </p>
       </div>

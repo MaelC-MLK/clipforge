@@ -10,7 +10,7 @@ export default async function ResetPage({ params }: { params: Promise<{ token: s
           Hook<span className="gradient-text">lip</span>
         </Link>
         <h1 className="mt-6 text-2xl font-bold">Nouveau mot de passe</h1>
-        <p className="mt-1 text-sm text-zinc-400">Ce lien ne sert qu&apos;une fois et expire une heure après son envoi.</p>
+        <p className="mt-1 text-sm text-slate-500">Ce lien ne sert qu&apos;une fois et expire une heure après son envoi.</p>
         <NewPasswordForm token={token} />
       </div>
     </main>

@@ -6,8 +6,8 @@ import { MIN_PASSWORD } from "@/lib/upload";
 import { changePassword, deleteYoutubeCookies, removeKey, saveAccount, saveKey, saveYoutubeCookies, type FormState } from "../../actions";
 
 function Message({ state }: { state: FormState }) {
-  if (state.error) return <p role="alert" className="text-sm text-red-400">{state.error}</p>;
-  if (state.ok) return <p role="status" className="text-sm text-emerald-400">{state.ok}</p>;
+  if (state.error) return <p role="alert" className="text-sm text-red-600">{state.error}</p>;
+  if (state.ok) return <p role="status" className="text-sm text-emerald-600">{state.ok}</p>;
   return null;
 }
 
@@ -54,14 +54,14 @@ export function AccountForm({ budget, purgeDays }: { budget: number; purgeDays: 
           Budget Claude mensuel ($)
         </label>
         <input id="budget" name="budget" type="number" min="0" max="10000" step="any" required defaultValue={budget} className="input" />
-        <p className="mt-1 text-xs text-zinc-500">Au-delà, Hooklip refuse de lancer de nouveaux appels à Claude jusqu&apos;au mois suivant.</p>
+        <p className="mt-1 text-xs text-slate-500">Au-delà, Hooklip refuse de lancer de nouveaux appels à Claude jusqu&apos;au mois suivant.</p>
       </div>
       <div>
         <label className="label" htmlFor="purge">
           Supprimer les fichiers des sources après (jours)
         </label>
         <input id="purge" name="purge" type="number" min="1" max="3650" step="1" defaultValue={purgeDays ?? ""} placeholder="Jamais" className="input" />
-        <p className="mt-1 text-xs text-zinc-500">
+        <p className="mt-1 text-xs text-slate-500">
           Libère le stockage : la vidéo d&apos;origine est supprimée, les clips déjà rendus restent téléchargeables et publiables. Un clip d&apos;une
           source supprimée ne peut plus être refait. Vide : rien n&apos;est supprimé automatiquement.
         </p>
@@ -103,7 +103,7 @@ export function YoutubeCookiesForm({ saved }: { saved: boolean }) {
   const [state, action, pending] = useActionState(saveYoutubeCookies, {});
   return (
     <form action={action} className="mt-4 max-w-md space-y-3">
-      <input name="cookies" type="file" accept=".txt,text/plain" required className="block w-full text-sm text-zinc-300 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-zinc-100" />
+      <input name="cookies" type="file" accept=".txt,text/plain" required className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900/10 file:px-3 file:py-2 file:text-slate-800" />
       <Message state={state} />
       <div className="flex flex-wrap gap-2">
         <button className="btn" disabled={pending}>

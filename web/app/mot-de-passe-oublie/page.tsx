@@ -9,10 +9,10 @@ export default function ForgotPage() {
           Hook<span className="gradient-text">lip</span>
         </Link>
         <h1 className="mt-6 text-2xl font-bold">Mot de passe oublié</h1>
-        <p className="mt-1 text-sm text-zinc-400">Indique l&apos;email de ton compte. Tu recevras un lien pour choisir un nouveau mot de passe.</p>
+        <p className="mt-1 text-sm text-slate-500">Indique l&apos;email de ton compte. Tu recevras un lien pour choisir un nouveau mot de passe.</p>
         <ResetRequestForm />
-        <p className="mt-6 text-sm text-zinc-400">
-          <Link href="/login" className="font-medium text-violet-300 hover:text-violet-200">
+        <p className="mt-6 text-sm text-slate-500">
+          <Link href="/login" className="font-medium text-violet-600 hover:text-violet-700">
             ← Retour à la connexion
           </Link>
         </p>

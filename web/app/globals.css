@@ -1,78 +1,109 @@
 @import "tailwindcss";
 
-/* Thème sombre par défaut. */
+/* Thème clair : grille « bento » (tuiles arrondies, espacées régulièrement) en verre dépoli façon Liquid Glass,
+   posée sur un fond pastel. Les tuiles laissent deviner les halos de couleur derrière elles. */
 body {
-  background: #09090b;
-  color: #f4f4f5;
+  color: #0f172a;
   font-family: system-ui, "Segoe UI", Arial, sans-serif;
+  background:
+    radial-gradient(48rem 32rem at 0% 0%, rgb(196 181 253 / 0.55), transparent 65%),
+    radial-gradient(44rem 30rem at 100% 0%, rgb(147 197 253 / 0.5), transparent 62%),
+    radial-gradient(40rem 30rem at 100% 100%, rgb(251 207 232 / 0.45), transparent 62%),
+    radial-gradient(40rem 28rem at 0% 100%, rgb(167 243 208 / 0.35), transparent 60%),
+    #f5f5fb;
+  background-attachment: fixed;
 }
 
 @layer components {
-  .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition disabled:opacity-50;
-    background: linear-gradient(135deg, #7c3aed, #4f46e5 55%, #2563eb);
-    box-shadow: 0 6px 20px -8px rgb(109 40 217 / 0.8);
-  }
-  .btn:hover {
-    filter: brightness(1.12);
-  }
-  .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm text-zinc-200 transition hover:border-white/20 hover:bg-white/10 disabled:opacity-50;
-  }
-  .input {
-    @apply w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-zinc-100 transition placeholder:text-zinc-500 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-500/30;
+  /* Verre : blanc translucide, flou et saturation derrière, liseré clair en haut comme un reflet. */
+  .glass,
+  .card {
+    @apply rounded-3xl border border-white/70;
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.78), rgb(255 255 255 / 0.5));
+    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      inset 0 -1px 0 rgb(15 23 42 / 0.03),
+      0 1px 2px rgb(15 23 42 / 0.04),
+      0 18px 40px -24px rgb(49 46 129 / 0.28);
   }
   .card {
-    @apply rounded-2xl border border-white/10 bg-white/[0.035] p-5;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 20px 40px -30px rgb(0 0 0 / 0.9);
+    @apply p-5;
   }
-  .page-title {
-    @apply text-2xl font-bold tracking-tight;
+  /* Tuile bento mise en avant : verre teinté violet. */
+  .tile-accent {
+    @apply rounded-3xl border border-white/60 text-white;
+    background: linear-gradient(145deg, rgb(124 58 237 / 0.92), rgb(79 70 229 / 0.88) 55%, rgb(37 99 235 / 0.85));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      0 22px 44px -22px rgb(79 70 229 / 0.6);
   }
-  .badge {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-xs font-medium;
+  .btn,
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-white transition disabled:opacity-50;
+    background: linear-gradient(135deg, #7c3aed, #4f46e5 55%, #2563eb);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.35),
+      0 8px 22px -10px rgb(79 70 229 / 0.7);
+  }
+  .btn {
+    @apply px-4 py-2;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50;
-    background: linear-gradient(135deg, #7c3aed, #4f46e5 55%, #2563eb);
-    box-shadow: 0 8px 30px -8px rgb(109 40 217 / 0.7);
+    @apply px-5 py-2.5;
   }
+  .btn:hover,
   .btn-primary:hover {
-    filter: brightness(1.12);
+    filter: brightness(1.08);
+  }
+  .btn-ghost,
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-2xl border border-white/80 text-sm text-slate-700 transition hover:text-slate-900 disabled:opacity-50;
+    background: rgb(255 255 255 / 0.6);
+    backdrop-filter: blur(12px);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      0 1px 2px rgb(15 23 42 / 0.06);
+  }
+  .btn-ghost {
+    @apply px-3 py-1.5;
   }
   .btn-outline {
-    @apply inline-flex items-center justify-center rounded-lg border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-semibold text-zinc-100 transition hover:bg-white/10;
+    @apply px-5 py-2.5 font-semibold;
   }
-  .glass {
-    @apply rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur;
+  .btn-ghost:hover,
+  .btn-outline:hover {
+    background: rgb(255 255 255 / 0.9);
+  }
+  .input {
+    @apply w-full rounded-xl border border-slate-900/10 px-3 py-2 text-sm text-slate-900 transition placeholder:text-slate-400 focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-500/15;
+    background: rgb(255 255 255 / 0.7);
+  }
+  .page-title {
+    @apply text-3xl font-bold tracking-tight text-slate-900;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/70 px-2.5 py-0.5 text-xs font-medium;
   }
   .gradient-text {
-    background: linear-gradient(100deg, #c4b5fd, #818cf8 45%, #60a5fa);
+    background: linear-gradient(100deg, #7c3aed, #4f46e5 45%, #2563eb);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
   }
   .label {
-    @apply mb-1 block text-sm text-zinc-300;
+    @apply mb-1 block text-sm font-medium text-slate-600;
   }
 }
 
-/* Page d'accueil et pages de connexion : fond noir, halos violet et bleu, fine grille. */
+/* Accueil et pages de connexion : même fond que l'application, avec une fine grille en plus. */
 .landing {
   background:
-    radial-gradient(60rem 36rem at 12% -8%, rgb(124 58 237 / 0.28), transparent 62%),
-    radial-gradient(52rem 34rem at 96% 4%, rgb(37 99 235 / 0.24), transparent 60%),
-    radial-gradient(44rem 30rem at 50% 108%, rgb(79 70 229 / 0.2), transparent 62%),
-    linear-gradient(rgb(255 255 255 / 0.025) 1px, transparent 1px) 0 0 / 100% 56px,
-    linear-gradient(90deg, rgb(255 255 255 / 0.025) 1px, transparent 1px) 0 0 / 56px 100%,
-    #06050d;
+    linear-gradient(rgb(15 23 42 / 0.035) 1px, transparent 1px) 0 0 / 100% 56px,
+    linear-gradient(90deg, rgb(15 23 42 / 0.035) 1px, transparent 1px) 0 0 / 56px 100%;
 }
 
-/* Espace connecté : mêmes halos que l'accueil, plus discrets, fixes derrière le contenu. */
 .app-shell {
-  background:
-    radial-gradient(50rem 28rem at 8% -10%, rgb(124 58 237 / 0.16), transparent 62%),
-    radial-gradient(44rem 26rem at 100% 0%, rgb(37 99 235 / 0.13), transparent 60%),
-    #07060e;
-  background-attachment: fixed;
+  background: transparent;
 }
