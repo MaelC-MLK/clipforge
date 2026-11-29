@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 // Tracés d'icônes en trait, sur une grille 24x24.
 const ICONS = {
@@ -55,10 +55,19 @@ const Icon = ({ d }: { d: string }) => (
   </svg>
 );
 
+const matches = (item: Item, path: string) =>
+  item.href === "/app" ? path === "/app" : [item.href, ...(item.also ?? [])].some((h) => path === h || path.startsWith(`${h}/`));
+
+/** Onglet actif. Au clic, l'onglet visé s'allume tout de suite, sans attendre que la page suivante soit chargée. */
 function useActive() {
   const path = usePathname();
-  return (item: Item) =>
-    item.href === "/app" ? path === "/app" : [item.href, ...(item.also ?? [])].some((h) => path === h || path.startsWith(`${h}/`));
+  const [clicked, setClicked] = useState<{ href: string; from: string } | null>(null);
+  // Le clic ne compte que tant qu'on est encore sur la page de départ : une fois arrivé, le chemin fait foi.
+  const target = clicked && clicked.from === path && clicked.href !== path ? clicked.href : null;
+  const active = (item: Item) => (target ? item.href === target : matches(item, path));
+  const loading = (item: Item) => target === item.href;
+  const press = (href: string) => setClicked({ href, from: path });
+  return { active, loading, press };
 }
 
 function Badge({ count }: { count: number }) {
@@ -69,26 +78,63 @@ function Badge({ count }: { count: number }) {
   );
 }
 
-/** Colonne de gauche, à partir de md. */
+/** Colonne de gauche, à partir de md. Une pastille de verre glisse d'un onglet à l'autre. */
 export function SideNav({ failed }: { failed: number }) {
-  const active = useActive();
-  const link = (item: Item) => (
-    <Link
-      key={item.href}
-      href={item.href}
-      title={item.hint}
-      aria-current={active(item) ? "page" : undefined}
-      className={`flex items-center gap-3 rounded-2xl px-3 py-2 text-sm transition ${
-        active(item) ? "bg-white/90 font-medium text-violet-700 shadow-[0_1px_2px_rgb(15_23_42/0.08),inset_0_1px_0_white]" : "text-slate-500 hover:bg-slate-900/5 hover:text-slate-900"
-      }`}
-    >
-      <Icon d={item.icon} />
-      {item.label}
-      {item.href === "/app/calendrier" && failed > 0 && <Badge count={failed} />}
-    </Link>
-  );
+  const { active, loading, press } = useActive();
+  const nav = useRef<HTMLElement>(null);
+  const pill = useRef<HTMLSpanElement>(null);
+  const placed = useRef(false);
+  const current = ALL.find(active)?.href;
+
+  // Place la pastille sous l'onglet actif. Pas d'état React : on écrit directement le style, à chaque changement d'onglet.
+  useLayoutEffect(() => {
+    const el = nav.current?.querySelector<HTMLElement>(`[data-href="${current}"]`);
+    const p = pill.current;
+    if (!p) return;
+    if (!el) {
+      p.style.opacity = "0";
+      return;
+    }
+    // Premier placement sans animation, sinon la pastille arrive du haut à chaque chargement.
+    if (placed.current) p.classList.add("transition-[transform,height]");
+    placed.current = true;
+    p.style.opacity = "1";
+    p.style.height = `${el.offsetHeight}px`;
+    p.style.transform = `translateY(${el.offsetTop}px)`;
+  }, [current]);
+
+  const link = (item: Item) => {
+    const on = active(item);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        data-href={item.href}
+        title={item.hint}
+        onClick={() => press(item.href)}
+        aria-current={on ? "page" : undefined}
+        className={`group relative z-10 flex items-center gap-3 rounded-2xl px-3 py-2 text-sm transition-[color,background-color,transform] duration-200 active:scale-[0.97] motion-reduce:transition-none ${
+          on ? "font-medium text-violet-700" : "text-slate-500 hover:bg-slate-900/5 hover:text-slate-900"
+        }`}
+      >
+        <span className={`transition-transform duration-300 ${on ? "scale-110" : "group-hover:translate-x-0.5"}`}>
+          <Icon d={item.icon} />
+        </span>
+        {item.label}
+        {loading(item) && <span className="ml-auto h-1.5 w-1.5 animate-ping rounded-full bg-violet-500" aria-hidden="true" />}
+        {item.href === "/app/calendrier" && failed > 0 && !loading(item) && <Badge count={failed} />}
+      </Link>
+    );
+  };
   return (
-    <nav aria-label="Navigation principale" className="flex-1 space-y-4 overflow-y-auto px-3">
+    <nav ref={nav} aria-label="Navigation principale" className="relative flex-1 space-y-4 overflow-y-auto px-3">
+      <span
+        ref={pill}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-3 top-0 rounded-2xl bg-white/90 opacity-0 shadow-[0_1px_2px_rgb(15_23_42/0.08),0_6px_16px_-8px_rgb(79_70_229/0.45),inset_0_1px_0_white] duration-300 ease-[cubic-bezier(0.2,0.9,0.3,1.2)] motion-reduce:transition-none"
+      >
+        <span className="absolute inset-y-2 left-0 w-1 rounded-full bg-gradient-to-b from-violet-500 to-blue-500" />
+      </span>
       {SECTIONS.map((s) => (
         <div key={s.title || "home"} className="space-y-0.5">
           {s.title && <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{s.title}</p>}
@@ -102,7 +148,7 @@ export function SideNav({ failed }: { failed: number }) {
 
 /** Barre du bas sur mobile, avec un menu pour les autres onglets. */
 export function MobileNav({ failed }: { failed: number }) {
-  const active = useActive();
+  const { active, press } = useActive();
   const [open, setOpen] = useState(false);
   const more = ALL.filter((i) => !MOBILE.includes(i.href));
   const moreActive = more.some(active);
@@ -117,7 +163,15 @@ export function MobileNav({ failed }: { failed: number }) {
             onClick={(e) => e.stopPropagation()}
           >
             {more.map((i) => (
-              <Link key={i.href} href={i.href} onClick={() => setOpen(false)} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${active(i) ? "bg-slate-900/10 text-slate-900" : "text-slate-600"}`}>
+              <Link
+                key={i.href}
+                href={i.href}
+                onClick={() => {
+                  press(i.href);
+                  setOpen(false);
+                }}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition active:scale-[0.98] ${active(i) ? "bg-violet-500/15 text-violet-700" : "text-slate-600"}`}
+              >
                 <Icon d={i.icon} />
                 <span className="flex-1">
                   <span className="block text-sm font-medium">{i.label}</span>
@@ -136,10 +190,14 @@ export function MobileNav({ failed }: { failed: number }) {
             <Link
               key={href}
               href={href}
+              onClick={() => press(href)}
               aria-current={active(item) ? "page" : undefined}
-              className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] ${active(item) ? "text-violet-600" : "text-slate-500"}`}
+              className={`flex flex-1 flex-col items-center gap-1 py-2 text-[11px] transition active:scale-90 ${active(item) ? "font-medium text-violet-600" : "text-slate-500"}`}
             >
-              <Icon d={item.icon} />
+              {/* Onglet actif : l'icône prend une pastille teintée qui s'élargit. */}
+              <span className={`flex items-center justify-center rounded-full py-1 transition-all duration-300 ${active(item) ? "bg-violet-500/15 px-4" : "px-2"}`}>
+                <Icon d={item.icon} />
+              </span>
               {item.label === "Vidéos prêtes" ? "Vidéos" : item.label}
             </Link>
           );
@@ -148,9 +206,11 @@ export function MobileNav({ failed }: { failed: number }) {
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className={`relative flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] ${open || moreActive ? "text-violet-600" : "text-slate-500"}`}
+          className={`relative flex flex-1 flex-col items-center gap-1 py-2 text-[11px] transition active:scale-90 ${open || moreActive ? "font-medium text-violet-600" : "text-slate-500"}`}
         >
-          <Icon d={ICONS.menu} />
+          <span className={`flex items-center justify-center rounded-full py-1 transition-all duration-300 ${open || moreActive ? "bg-violet-500/15 px-4" : "px-2"}`}>
+            <Icon d={ICONS.menu} />
+          </span>
           Menu
           {failed > 0 && <span className="absolute right-1/4 top-1.5 h-2 w-2 rounded-full bg-red-500" />}
         </button>

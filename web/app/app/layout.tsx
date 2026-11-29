@@ -26,6 +26,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </form>
       </header>
       <div className="glass fixed inset-x-3 bottom-3 z-20 md:hidden">
+        {/* Fond presque opaque sous le verre : le texte de la page ne doit pas se lire à travers la barre. */}
+        <div className="absolute inset-0 -z-10 rounded-3xl bg-white/85 dark:bg-[#12111c]/90" />
         <MobileNav failed={failed} />
       </div>
       {/* Colonne flottante en verre, décollée des bords. */}
