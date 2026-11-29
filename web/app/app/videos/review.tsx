@@ -49,7 +49,7 @@ export function ReviewLinkPanel({ clips }: { clips: { id: string; title: string;
             <ul className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-slate-900/10 p-2">
               {clips.map((c) => (
                 <li key={c.id}>
-                  <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-900/5">
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2.5 text-sm hover:bg-slate-900/5">
                     <input
                       type="checkbox"
                       checked={selected.includes(c.id)}

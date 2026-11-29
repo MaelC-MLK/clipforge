@@ -82,7 +82,7 @@ export function Moments(props: {
           </div>
         ) : (
           <div className="space-y-2">
-            <label className="flex items-start gap-2 text-sm">
+            <label className="flex cursor-pointer items-start gap-2.5 py-1.5 text-sm">
               <input type="checkbox" checked={claude} onChange={(e) => setClaude(e.target.checked)} className="mt-0.5 h-4 w-4" />
               <span>
                 Faire lire le transcript à Claude (titres et raisons pour chaque moment).

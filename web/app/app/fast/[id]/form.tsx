@@ -7,7 +7,7 @@ import { HookPreview, HookStyleFields } from "../../hook-style";
 
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-violet-500" />
       {label}
     </label>

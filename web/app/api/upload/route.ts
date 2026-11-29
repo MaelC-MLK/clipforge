@@ -16,7 +16,12 @@ export async function POST(req: Request) {
   const uploadId = h.get("x-upload-id") ?? "";
   const index = Number(h.get("x-chunk-index"));
   const total = Number(h.get("x-chunk-total"));
-  const name = path.basename(decodeURIComponent(h.get("x-filename") ?? ""));
+  let name: string;
+  try {
+    name = path.basename(decodeURIComponent(h.get("x-filename") ?? ""));
+  } catch {
+    return fail(400, "Nom de fichier invalide.");
+  }
   const ext = path.extname(name).toLowerCase();
 
   if (!/^[0-9a-f-]{36}$/.test(uploadId) || !Number.isInteger(index) || !Number.isInteger(total) || index < 0 || index >= total)

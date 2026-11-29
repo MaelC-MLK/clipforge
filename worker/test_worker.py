@@ -604,6 +604,11 @@ class MontageTest(unittest.TestCase):
         many = [{"id": str(i), "url": f"https://t/{i}", "title": "", "live": False} for i in range(5)]
         self.assertEqual([e["id"] for e in worker.new_entries(many, [])], ["1", "0"])  # 2 au plus, la plus ancienne d'abord
 
+    def test_adresses_internes_refusees(self):
+        for url in ["http://127.0.0.1/x", "http://10.0.0.5/", "http://169.254.169.254/latest", "http://[::1]/", "http://localhost/"]:
+            self.assertTrue(worker.private_host(url), url)
+        self.assertFalse(worker.private_host("https://8.8.8.8/"))
+
     def test_musique_signalee(self):
         self.assertEqual(worker.source_music({"track": "Titre", "artist": "Artiste"}), "Artiste – Titre")
         self.assertIsNone(worker.source_music({"title": "Vlog"}))

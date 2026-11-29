@@ -132,7 +132,7 @@ export function DigestToggle({ on, mail }: { on: boolean; mail: boolean }) {
   const [pending, start] = useTransition();
   return (
     <div className="space-y-1">
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm">
         <input type="checkbox" className="h-4 w-4" checked={on} disabled={pending} onChange={(e) => start(() => setWeeklyDigest(e.target.checked))} />
         Recevoir le résumé de la semaine par email, le lundi matin : vues, meilleur post, réserve et échecs
       </label>

@@ -15,7 +15,7 @@ export default async function FastSettingsPage({ params }: { params: Promise<{ i
   if (!source) notFound();
 
   const back = (
-    <Link href="/app/fast" className="text-sm text-slate-500 hover:text-slate-700">
+    <Link href="/app/fast" className="-my-2 inline-block py-2 text-sm text-slate-500 hover:text-slate-700">
       ← Fast clip
     </Link>
   );

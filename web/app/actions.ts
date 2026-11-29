@@ -19,6 +19,7 @@ import { hashPassword, MAX_PASSWORD, MIN_PASSWORD, verifyPassword } from "@/lib/
 import { type ClipMeta, DAILY_LIMITS, isProvider, PROVIDERS } from "@/lib/publish";
 import { MAX_CLIP_SECONDS } from "@/lib/upload";
 import { channelPage, MAX_WATCHES } from "@/lib/watch";
+import { isPushEndpoint, privateUrlError } from "@/lib/net";
 import { findReviewLink, REVIEW_DAYS } from "@/lib/review";
 import { type Category, EVERY_HOURS, isNichePlatform, LANGUAGES, MAX_NICHES, NICHE_PLATFORMS, searchCategories, twitchConfigured } from "@/lib/niches";
 
@@ -141,6 +142,8 @@ export async function importUrl(_: FormState, form: FormData): Promise<FormState
     return { error: "URL invalide." };
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return { error: "URL invalide." };
+  const blocked = await privateUrlError(url);
+  if (blocked) return { error: blocked };
   const full = await storageError(user);
   if (full) return { error: full };
 
@@ -737,6 +740,8 @@ export async function fastSource(input: { url?: string; recoId?: string }): Prom
     return { error: input.recoId ? "Clip introuvable." : "URL invalide." };
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return { error: "URL invalide." };
+  const blocked = await privateUrlError(url);
+  if (blocked) return { error: blocked };
   if (reco) {
     title = reco.title || url.href;
     kind = reco.platform;
@@ -924,7 +929,7 @@ export async function savePushSub(input: { endpoint: string; keys: { p256dh: str
   const endpoint = String(input?.endpoint ?? "");
   const p256dh = String(input?.keys?.p256dh ?? "");
   const auth = String(input?.keys?.auth ?? "");
-  if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !/^[\w-]{20,200}$/.test(p256dh) || !/^[\w-]{10,100}$/.test(auth))
+  if (!isPushEndpoint(endpoint) || endpoint.length > 1000 || !/^[\w-]{20,200}$/.test(p256dh) || !/^[\w-]{10,100}$/.test(auth))
     return { error: "Abonnement invalide." };
   const data = { userId: user.id, p256dh, auth };
   await db.pushSub.upsert({ where: { endpoint }, create: { endpoint, ...data }, update: data });

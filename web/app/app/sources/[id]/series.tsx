@@ -85,7 +85,7 @@ export function Series({ clips, accounts }: { clips: Clip[]; accounts: { id: str
                       type="button"
                       aria-pressed={on}
                       onClick={() => setSelected(on ? selected.filter((id) => id !== a.id) : [...selected, a.id])}
-                      className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition ${on ? "border-violet-400/60 bg-violet-500/15 text-slate-900" : "border-slate-900/10 text-slate-500"}`}
+                      className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs transition ${on ? "border-violet-400/60 bg-violet-500/15 text-slate-900" : "border-slate-900/10 text-slate-500"}`}
                     >
                       <span className={`h-2 w-2 rounded-full ${PROVIDER_DOTS[a.provider]}`} />
                       {a.name}
@@ -129,7 +129,7 @@ export function Series({ clips, accounts }: { clips: Clip[]; accounts: { id: str
                       className="input !w-auto"
                     />
                     {times.length > 1 && (
-                      <button type="button" aria-label="Retirer cette heure" className="px-1 text-slate-500 hover:text-slate-900" onClick={() => setTimes(times.filter((_, j) => j !== i))}>
+                      <button type="button" aria-label="Retirer cette heure" className="flex h-9 w-9 items-center justify-center rounded-full text-lg text-slate-500 hover:bg-slate-900/5 hover:text-slate-900" onClick={() => setTimes(times.filter((_, j) => j !== i))}>
                         ×
                       </button>
                     )}

@@ -324,7 +324,7 @@ function Planner({ day, reserve, accounts, onDone }: { day: Date; reserve: Reser
                           type="button"
                           aria-pressed={on}
                           onClick={() => setSelected(on ? selected.filter((id) => id !== a.id) : [...selected, a.id])}
-                          className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition ${on ? "border-violet-400/60 bg-violet-500/15 text-slate-900" : "border-slate-900/10 text-slate-500"}`}
+                          className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs transition ${on ? "border-violet-400/60 bg-violet-500/15 text-slate-900" : "border-slate-900/10 text-slate-500"}`}
                         >
                           <span className={`h-2 w-2 rounded-full ${PROVIDER_DOTS[a.provider]}`} />
                           {a.name}

@@ -151,7 +151,7 @@ export function PublishForm(props: {
         ))}
         {chosen("youtube") && (
           <div>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm">
               <input type="checkbox" className="h-4 w-4" checked={kids} onChange={(e) => setKids(e.target.checked)} />
               YouTube : vidéo conçue pour les enfants
             </label>
@@ -189,7 +189,7 @@ export function PublishForm(props: {
               <button
                 key={h}
                 type="button"
-                className="rounded-full border border-slate-900/10 px-2.5 py-0.5 text-slate-700 transition hover:border-violet-300 hover:text-violet-700"
+                className="rounded-full border border-slate-900/10 px-3 py-1.5 text-slate-700 transition hover:border-violet-300 hover:text-violet-700"
                 onClick={() => {
                   // shortcut: l'heure conseillée est celle de Paris, appliquée dans le fuseau du navigateur.
                   const d = new Date(when || Date.now());

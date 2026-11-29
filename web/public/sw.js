@@ -12,7 +12,8 @@ self.addEventListener("push", (event) => {
       body: data.body || "",
       icon: "/icon-192.png",
       badge: "/icon-192.png",
-      data: { url: typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/app" },
+      // Chemin du site seulement (« //autre-site » serait une adresse externe).
+      data: { url: typeof data.url === "string" && /^\/(?![/\\])/.test(data.url) ? data.url : "/app" },
     }),
   );
 });

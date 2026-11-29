@@ -49,11 +49,11 @@ export function HookStyleFields({ value, onChange }: { value: Edit["hookStyle"];
         </label>
         <input id="hookSize" type="range" min={40} max={140} value={value.size} onChange={(e) => set({ size: Number(e.target.value) })} className="w-full accent-violet-500" />
       </div>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm">
         <input type="checkbox" checked={value.box} onChange={(e) => set({ box: e.target.checked })} className="accent-violet-500" />
         Cartouche derrière le texte
       </label>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm">
         <input type="checkbox" checked={value.upper} onChange={(e) => set({ upper: e.target.checked })} className="accent-violet-500" />
         Tout en majuscules
       </label>

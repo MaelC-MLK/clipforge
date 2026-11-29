@@ -123,6 +123,24 @@ def download_error(message: str, has_cookies: bool) -> Exception:
     return RuntimeError(f"Téléchargement impossible. Vérifie le lien. Détail : {message}")
 
 
+def private_host(url: str) -> bool:
+    """URL qui vise le réseau interne (base, site, métadonnées du serveur) : jamais téléchargée. Même règle que web/lib/net.ts."""
+    import ipaddress
+    import socket
+
+    host = urllib.parse.urlsplit(url).hostname or ""
+    try:
+        addresses = {info[4][0] for info in socket.getaddrinfo(host, None)}
+    except (socket.gaierror, UnicodeError):
+        return False  # introuvable : yt-dlp donnera l'erreur
+    for a in addresses:
+        ip = ipaddress.ip_address(a.split("%")[0])
+        ip = ip.ipv4_mapped or ip if ip.version == 6 else ip
+        if not ip.is_global:
+            return True
+    return False
+
+
 def source_music(info: dict) -> str | None:
     """Musique que la plateforme a reconnue dans la vidéo (YouTube : « Musique de cette vidéo »), « Artiste – Titre »."""
     track, artist = (info.get("track") or "").strip(), (info.get("artist") or ", ".join(info.get("artists") or [])).strip()
@@ -181,6 +199,8 @@ def ingest(conn, job):
 
     progress = make_progress(conn, job)
 
+    if src["url"] and private_host(src["url"]):
+        raise Fatal("Cette adresse pointe vers un réseau privé : impossible de l'importer.")
     if src["url"]:
         def hook(d):
             total = d.get("total_bytes") or d.get("total_bytes_estimate")

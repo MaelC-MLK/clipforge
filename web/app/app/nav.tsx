@@ -173,7 +173,7 @@ export function MobileNav({ failed }: { failed: number }) {
         <div className="fixed inset-0 z-30 bg-slate-900/30 backdrop-blur-sm" onClick={() => setOpen(false)}>
           <nav
             aria-label="Autres onglets"
-            className="absolute inset-x-3 bottom-20 space-y-1 rounded-2xl border border-slate-900/10 bg-white/90 backdrop-blur-xl p-2 shadow-2xl"
+            className="absolute inset-x-3 bottom-20 max-h-[calc(100dvh-6.5rem)] space-y-1 overflow-y-auto overscroll-contain rounded-2xl border border-slate-900/10 bg-white/90 backdrop-blur-xl p-2 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {more.map((i) => (

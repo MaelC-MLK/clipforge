@@ -83,7 +83,7 @@ export function Autopilot(props: { initial: Pilot | null; accounts: { id: string
                         type="button"
                         aria-pressed={chosen}
                         onClick={() => setSelected(chosen ? selected.filter((id) => id !== a.id) : [...selected, a.id])}
-                        className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition ${chosen ? "border-violet-400/60 bg-violet-500/15 text-slate-900" : "border-slate-900/10 text-slate-500"}`}
+                        className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs transition ${chosen ? "border-violet-400/60 bg-violet-500/15 text-slate-900" : "border-slate-900/10 text-slate-500"}`}
                       >
                         <span className={`h-2 w-2 rounded-full ${PROVIDER_DOTS[a.provider]}`} />
                         {a.name}
@@ -122,7 +122,7 @@ export function Autopilot(props: { initial: Pilot | null; accounts: { id: string
                   <span key={i} className="flex items-center gap-1">
                     <input type="time" aria-label={`Heure ${i + 1}`} value={t} onChange={(e) => setTimes(times.map((x, j) => (j === i ? e.target.value : x)))} className="input !w-auto" />
                     {times.length > 1 && (
-                      <button type="button" aria-label="Retirer cette heure" className="px-1 text-slate-500 hover:text-slate-900" onClick={() => setTimes(times.filter((_, j) => j !== i))}>
+                      <button type="button" aria-label="Retirer cette heure" className="flex h-9 w-9 items-center justify-center rounded-full text-lg text-slate-500 hover:bg-slate-900/5 hover:text-slate-900" onClick={() => setTimes(times.filter((_, j) => j !== i))}>
                         ×
                       </button>
                     )}

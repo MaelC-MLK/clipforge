@@ -39,8 +39,8 @@ function Section({ title, open, children }: { title: string; open?: boolean; chi
 
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4" />
+    <label className="flex min-h-10 cursor-pointer items-center gap-3 text-sm">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 shrink-0" />
       {label}
     </label>
   );
@@ -428,7 +428,7 @@ export function Editor({
         <AutoSplit duration={duration} pending={pending} onSplit={(seconds, numbered) => run(() => splitSource({ sourceId, seconds, numbered, edit }))} />
 
         <Section title="Découpe" open>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             {(
               [
                 ["Début", start, setStart, "start"],
@@ -440,7 +440,7 @@ export function Editor({
                   {label} (secondes)
                 </label>
                 <div className="flex gap-2">
-                  <input id={id} type="number" min={0} max={duration} step={0.1} value={value} onChange={(e) => setValue(Number(e.target.value))} className="input" />
+                  <input id={id} type="number" min={0} max={duration} step={0.1} value={value} onChange={(e) => setValue(Number(e.target.value))} className="input min-w-0 flex-1" />
                   <button type="button" className="btn-ghost whitespace-nowrap" onClick={() => setValue(now())}>
                     Position actuelle
                   </button>
@@ -702,7 +702,7 @@ export function Editor({
                   key={h}
                   type="button"
                   onClick={() => set("hook", h)}
-                  className={`rounded-full border px-3 py-1 text-sm transition ${edit.hook === h ? "border-violet-400 bg-violet-500/15 text-violet-700" : "border-slate-900/10 hover:border-violet-300"}`}
+                  className={`rounded-full border px-3 py-2 text-sm transition ${edit.hook === h ? "border-violet-400 bg-violet-500/15 text-violet-700" : "border-slate-900/10 hover:border-violet-300"}`}
                 >
                   {h}
                 </button>

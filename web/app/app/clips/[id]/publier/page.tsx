@@ -36,7 +36,7 @@ export default async function PublishPage({ params, searchParams }: { params: Pr
 
   return (
     <div className="space-y-4">
-      <Link href={`/app/sources/${clip.sourceId}`} className="text-sm text-slate-500 hover:text-slate-700">
+      <Link href={`/app/sources/${clip.sourceId}`} className="-my-2 inline-block py-2 text-sm text-slate-500 hover:text-slate-700">
         ← Retour au montage
       </Link>
       <h1 className="page-title truncate">Publier « {clip.title} »</h1>
