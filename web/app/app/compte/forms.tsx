@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState } from "react";
+import { useActionState, useTransition } from "react";
 import { MIN_PASSWORD } from "@/lib/upload";
-import { changePassword, deleteYoutubeCookies, removeKey, saveAccount, saveKey, saveYoutubeCookies, type FormState } from "../../actions";
+import { changePassword, deleteYoutubeCookies, removeKey, saveAccount, saveKey, saveYoutubeCookies, setWeeklyDigest, type FormState } from "../../actions";
 
 function Message({ state }: { state: FormState }) {
   if (state.error) return <p role="alert" className="text-sm text-red-600">{state.error}</p>;
@@ -124,5 +124,22 @@ export function YoutubeCookiesForm({ saved }: { saved: boolean }) {
         )}
       </div>
     </form>
+  );
+}
+
+/** Résumé de la semaine par email, envoyé par le worker le lundi matin. */
+export function DigestToggle({ on, mail }: { on: boolean; mail: boolean }) {
+  const [pending, start] = useTransition();
+  return (
+    <div className="space-y-1">
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="h-4 w-4" checked={on} disabled={pending} onChange={(e) => start(() => setWeeklyDigest(e.target.checked))} />
+        Recevoir le résumé de la semaine par email, le lundi matin : vues, meilleur post, réserve et échecs
+      </label>
+      <p className="text-xs text-slate-500">
+        Les échecs de publication sont aussi envoyés par email dès qu&apos;ils arrivent.
+        {!mail && " Aucun serveur d'envoi n'est configuré sur cette instance pour l'instant : rien ne part."}
+      </p>
+    </div>
   );
 }

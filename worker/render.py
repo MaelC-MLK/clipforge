@@ -3,6 +3,12 @@
 from pathlib import Path
 
 OUT_W, OUT_H = 1080, 1920
+# Formats de sortie proposés dans l'éditeur (champ format de lib/edit.ts).
+FORMATS = {"9:16": (1080, 1920), "4:5": (1080, 1350), "1:1": (1080, 1080), "16:9": (1920, 1080)}
+
+
+def out_size(edit: dict) -> tuple[int, int]:
+    return FORMATS.get(edit.get("format") or "9:16", (OUT_W, OUT_H))
 
 
 def even(n: float) -> int:
@@ -10,10 +16,10 @@ def even(n: float) -> int:
     return int(n) // 2 * 2
 
 
-def crop_size(w: int, h: int, out_h: int = OUT_H) -> tuple[int, int]:
-    """Plus grande zone au format 1080 x out_h (9:16 par défaut) qui tient dans une image w x h."""
-    cw = min(even(w), even(h * OUT_W / out_h))
-    ch = min(even(h), even(cw * out_h / OUT_W))
+def crop_size(w: int, h: int, out_h: int = OUT_H, out_w: int = OUT_W) -> tuple[int, int]:
+    """Plus grande zone au format out_w x out_h (9:16 par défaut) qui tient dans une image w x h."""
+    cw = min(even(w), even(h * out_w / out_h))
+    ch = min(even(h), even(cw * out_h / out_w))
     return cw, ch
 
 
@@ -162,30 +168,37 @@ def _bgr(color: str) -> str:
 
 
 def build_ass(words: list[dict], style: dict | None = None, hook: str = "", watermark: str = "", duration: float = 0,
-              hook_full: bool = False, hook_style: dict | None = None) -> str:
+              hook_full: bool = False, hook_style: dict | None = None,
+              size: tuple[int, int] = (OUT_W, OUT_H)) -> str:
     """Tout le texte incrusté : sous-titres, accroche (3 premières secondes, ou tout le clip avec hook_full), filigrane.
 
     Style « karaoke » : la ligne reste affichée, le mot prononcé prend la couleur choisie.
     Style « big » : un seul mot à la fois, en gros.
     """
     st = {**DEFAULT_STYLE, **(style or {})}
+    pw, ph = size
+    k = ph / OUT_H  # formats moins hauts que le 9:16 : marges et tailles réduites d'autant
+    fk = max(k, 0.6)
     big = st["preset"] == "big"
     align, margin = POSITIONS[st["position"]]
+    margin = round(margin * k)
     font = st["font"]
     highlight = "{\\c&H" + _bgr(st["color"]) + "&}"
     hs = {**DEFAULT_HOOK, **(hook_style or {})}
     h_align, h_margin = HOOK_POSITIONS.get(hs["position"], HOOK_POSITIONS["top"])
+    h_margin = round(h_margin * k)
+    h_size = round(hs["size"] * fk)
     h_fg, h_bg = _bgr(hs["color"]), _bgr(hs["bg"])
     # Cartouche : BorderStyle 3, la couleur de contour remplit la boîte. Sinon contour classique et ombre.
-    h_border = "3,18,0" if hs["box"] else f"1,{max(3, round(hs['size'] / 12))},2"
+    h_border = "3,18,0" if hs["box"] else f"1,{max(3, round(h_size / 12))},2"
     normal = "{\\c&HFFFFFF&}"
 
     header = "\n".join([
-        "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {OUT_W}", f"PlayResY: {OUT_H}", "WrapStyle: 2", "",
+        "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {pw}", f"PlayResY: {ph}", "WrapStyle: 2", "",
         "[V4+ Styles]", STYLE_FORMAT,
-        f"Style: Default,{font},{round(st['size'] * (1.4 if big else 1))},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,"
+        f"Style: Default,{font},{round(st['size'] * (1.4 if big else 1) * fk)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,"
         f"-1,0,0,0,100,100,0,0,1,{st['outline']},2,{align},60,60,{margin},1",
-        f"Style: Hook,{hs['font']},{hs['size']},&H00{h_fg},&H00{h_fg},&H00{h_bg},&H80{h_bg if hs['box'] else '000000'},"
+        f"Style: Hook,{hs['font']},{h_size},&H00{h_fg},&H00{h_fg},&H00{h_bg},&H80{h_bg if hs['box'] else '000000'},"
         f"-1,0,0,0,100,100,0,0,{h_border},{h_align},80,80,{h_margin},1",
         # Filigrane : petit, à moitié transparent, en haut à droite.
         f"Style: Mark,{font},40,&H80FFFFFF,&H80FFFFFF,&H80000000,&H80000000,-1,0,0,0,100,100,0,0,1,2,0,9,40,40,60,1",
@@ -253,7 +266,7 @@ def render_cmd(
     zooms: list[float] = (), voice: str | None = None, music: str | None = None, stack: str | None = None,
     stack_start: float = 0, source_audio: bool = True, audio: str | None = None,
 ) -> list[str]:
-    """Rendu final 1080x1920 H.264/AAC.
+    """Rendu final H.264/AAC, 1080x1920 ou le format choisi (edit["format"]).
 
     points : centre horizontal du cadre principal au fil du temps (suivi du visage, images clés ou centre).
     ass, voice : noms de fichiers relatifs au dossier d'exécution. voice remplace le son d'origine.
@@ -262,22 +275,23 @@ def render_cmd(
     audio : son qui remplace celui de la source, calé sur le début du clip (voix isolée).
     """
     w, h = size
+    W, H = out_size(edit)
     out = sum(b - a for a, b in keep) if keep else duration
     split = edit.get("crop") == "split"
-    top_h = even(OUT_H * edit.get("ratio", 0.4))
+    top_h = even(H * edit.get("ratio", 0.4))
     if split:
-        main_h = OUT_H - top_h  # facecam en haut, jeu en bas
+        main_h = H - top_h  # facecam en haut, jeu en bas
     elif stack:
-        main_h = top_h if edit.get("stackPosition") == "bottom" else OUT_H - top_h
+        main_h = top_h if edit.get("stackPosition") == "bottom" else H - top_h
     else:
-        main_h = OUT_H
-    cw, ch = crop_size(w, h, main_h)
+        main_h = H
+    cw, ch = crop_size(w, h, main_h, W)
     x = crop_x_expr([(0.0, 0.5)] if split else points, w, cw)
-    main = f"crop={cw}:{ch}:'{x}':{(h - ch) // 2},scale={OUT_W}:{main_h},setsar=1"
+    main = f"crop={cw}:{ch}:'{x}':{(h - ch) // 2},scale={W}:{main_h},setsar=1"
 
     def fill(height: int) -> str:
-        """Remplit 1080 x height sans déformer."""
-        return f"scale={OUT_W}:{height}:force_original_aspect_ratio=increase,crop={OUT_W}:{height},setsar=1"
+        """Remplit W x height sans déformer."""
+        return f"scale={W}:{height}:force_original_aspect_ratio=increase,crop={W}:{height},setsar=1"
 
     inputs: list[str] = []
     n = 1  # numéro de la prochaine entrée FFmpeg (0 = la source)
@@ -295,7 +309,7 @@ def render_cmd(
     elif stack:
         inputs += ["-stream_loop", "-1", *(["-ss", f"{stack_start:.2f}"] if stack_start > 0 else []), "-i", stack]  # plus courte que le clip : elle boucle
         order = "[main][sec]" if edit.get("stackPosition") == "bottom" else "[sec][main]"
-        graph = [f"[0:v]{main}[main]", f"[{n}:v]{fill(OUT_H - main_h)},fps={fps}[sec]", f"{order}vstack=shortest=1[lay]"]
+        graph = [f"[0:v]{main}[main]", f"[{n}:v]{fill(H - main_h)},fps={fps}[sec]", f"{order}vstack=shortest=1[lay]"]
         n += 1
     else:
         graph = [f"[0:v]{main}[lay]"]
@@ -305,7 +319,7 @@ def render_cmd(
     chain = []
     if zooms:
         z = "+".join(f"between(it,{t:g},{t + 0.6:g})" for t in zooms)
-        chain.append(f"zoompan=z='1+0.15*({z})':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s={OUT_W}x{OUT_H}:fps={fps}")
+        chain.append(f"zoompan=z='1+0.15*({z})':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s={W}x{H}:fps={fps}")
     if keep:
         chain.append(f"select='{select_expr(keep)}',setpts=N/({fps})/TB")
     if ass:
@@ -313,7 +327,7 @@ def render_cmd(
     if edit.get("progressBar"):
         graph += [
             f"[lay]{','.join(chain) or 'null'}[pre]",
-            f"color=c=0xFFD400:s={OUT_W}x16:r={fps}:d={out:.3f}[bar]",
+            f"color=c=0xFFD400:s={W}x16:r={fps}:d={out:.3f}[bar]",
             f"[pre][bar]overlay=x='-W+W*t/{out:.3f}':y=H-16[v]",
         ]
     else:

@@ -18,6 +18,8 @@ export function PublishForm(props: {
   clipTitle: string;
   initialMeta: ClipMeta | null;
   initialWhen?: string;
+  posts: { accountId: string; at: string; status: string }[];
+  hours: { hours: number[]; fromStats: boolean };
   accounts: { id: string; provider: Provider; name: string }[];
 }) {
   const [meta, setMeta] = useState(props.initialMeta);
@@ -116,6 +118,15 @@ export function PublishForm(props: {
               onChange={(e) => setSelected(e.target.checked ? [...selected, a.id] : selected.filter((id) => id !== a.id))}
             />
             {PROVIDERS[a.provider]} · {a.name}
+            {props.posts
+              .filter((p) => p.accountId === a.id)
+              .slice(0, 1)
+              .map((p) => (
+                <span key={p.at} className="rounded-full bg-amber-500/15 px-2 text-xs text-amber-700" title="Le même clip deux fois sur un compte est souvent jugé comme du contenu dupliqué.">
+                  déjà {p.status === "scheduled" || p.status === "publishing" ? "programmé" : "publié"} le{" "}
+                  {new Date(p.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
+                </span>
+              ))}
           </label>
         ))}
         {chosen("youtube") && (
@@ -152,6 +163,25 @@ export function PublishForm(props: {
             Date et heure de publication (ton fuseau horaire)
           </label>
           <input id="when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="input" />
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            {props.hours.fromStats ? "Tes meilleures heures :" : "Heures d'audience habituelles :"}
+            {props.hours.hours.map((h) => (
+              <button
+                key={h}
+                type="button"
+                className="rounded-full border border-slate-900/10 px-2.5 py-0.5 text-slate-700 transition hover:border-violet-300 hover:text-violet-700"
+                onClick={() => {
+                  // shortcut: l'heure conseillée est celle de Paris, appliquée dans le fuseau du navigateur.
+                  const d = new Date(when || Date.now());
+                  d.setHours(h, 0, 0, 0);
+                  if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1);
+                  setWhen(localInput(d));
+                }}
+              >
+                {h} h
+              </button>
+            ))}
+          </div>
           <p className="mt-1 text-xs text-slate-500">Une date passée publie tout de suite.</p>
         </div>
         {message.error && (

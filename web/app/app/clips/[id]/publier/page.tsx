@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { type ClipMeta, isProvider } from "@/lib/publish";
+import { bestHours, type ClipMeta, isProvider } from "@/lib/publish";
 import { Cover } from "./cover";
 import { PublishForm } from "./form";
 import { Waiting } from "./waiting";
@@ -27,7 +27,12 @@ export default async function PublishPage({ params, searchParams }: { params: Pr
         )}
       </div>
     );
-  const accounts = await db.account.findMany({ where: { userId: user.id }, orderBy: { createdAt: "asc" } });
+  const [accounts, posts, history] = await Promise.all([
+    db.account.findMany({ where: { userId: user.id }, orderBy: { createdAt: "asc" } }),
+    // Anti-doublon : où ce clip est déjà sorti ou programmé.
+    db.publication.findMany({ where: { clipId: clip.id, status: { not: "failed" } }, select: { accountId: true, scheduledAt: true, status: true } }),
+    db.publication.findMany({ where: { userId: user.id, status: "published", views: { not: null } }, select: { scheduledAt: true, views: true }, take: 500 }),
+  ]);
 
   return (
     <div className="space-y-4">
@@ -42,6 +47,8 @@ export default async function PublishPage({ params, searchParams }: { params: Pr
           clipTitle={clip.title}
           initialMeta={(clip.meta as ClipMeta | null) ?? null}
           initialWhen={quand}
+          posts={posts.map((p) => ({ accountId: p.accountId, at: p.scheduledAt.toISOString(), status: p.status }))}
+          hours={bestHours(history.map((p) => ({ at: p.scheduledAt, views: p.views })))}
           accounts={accounts.flatMap((a) => (isProvider(a.provider) ? [{ id: a.id, provider: a.provider, name: a.name }] : []))}
         />
       </div>

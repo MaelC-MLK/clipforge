@@ -216,6 +216,11 @@ export function Library({ initial, view }: { initial: LibraryState; view: "sourc
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         <Badge status={c.status} progress={c.progress} />
+                        {c.score != null && (
+                          <span className={`badge ${c.score >= 70 ? "text-emerald-600" : c.score >= 40 ? "text-violet-600" : "text-slate-500"}`} title="Note de viralité indicative, de 0 à 100">
+                            ★ {c.score}
+                          </span>
+                        )}
                         {c.posts > 0 && (
                           <span className="badge text-slate-600">
                             {c.posts} publication{c.posts > 1 ? "s" : ""}

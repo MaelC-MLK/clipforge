@@ -73,3 +73,24 @@ export function seriesSlots(start: Date, count: number, rule: SeriesRule): Date[
   }
   return slots;
 }
+
+const USUAL_HOURS = [12, 18, 21]; // pics d'audience habituels des vidéos courtes, faute de statistiques propres
+
+/** Heures de sortie conseillées (heure de Paris) : les trois où les posts passés ont eu le plus de vues en moyenne.
+ * Il faut au moins 6 posts avec des vues et 2 heures vues deux fois ; sinon, des heures d'audience habituelles. */
+export function bestHours(posts: { at: Date; views: number | null }[]): { hours: number[]; fromStats: boolean } {
+  const byHour = new Map<number, number[]>();
+  let measured = 0;
+  for (const p of posts) {
+    if (p.views == null) continue;
+    measured++;
+    const hour = Number(p.at.toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Paris" })) % 24;
+    byHour.set(hour, [...(byHour.get(hour) ?? []), p.views]);
+  }
+  const ranked = [...byHour]
+    .filter(([, views]) => views.length >= 2)
+    .map(([hour, views]) => ({ hour, mean: views.reduce((a, b) => a + b, 0) / views.length }))
+    .sort((a, b) => b.mean - a.mean);
+  if (measured < 6 || ranked.length < 2) return { hours: USUAL_HOURS, fromStats: false };
+  return { hours: ranked.slice(0, 3).map((r) => r.hour).sort((a, b) => a - b), fromStats: true };
+}

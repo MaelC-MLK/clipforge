@@ -34,6 +34,7 @@ export default async function SourcePage({ params }: { params: Promise<{ id: str
         accounts={(await db.account.findMany({ where: { userId: user.id }, orderBy: { createdAt: "asc" } })).flatMap((a) =>
           isProvider(a.provider) ? [{ id: a.id, provider: a.provider, name: a.name }] : [],
         )}
+        brandId={user.brandTemplateId}
         templates={(await listTemplates(user.id)).map((t) => ({ id: t.id, name: t.name, edit: sanitizeEdit(t.edit) }))}
       />
     </div>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { sanitizeEdit } from "@/lib/edit";
 import { listMusic } from "@/lib/storage";
 import { MAX_CLIP_SECONDS } from "@/lib/upload";
 import { FastForm } from "./form";
@@ -63,11 +64,18 @@ export default async function FastSettingsPage({ params }: { params: Promise<{ i
       </div>
     );
 
+  const brand = user.brandTemplateId ? await db.template.findFirst({ where: { id: user.brandTemplateId, userId: user.id } }) : null;
   return (
     <div className="space-y-4">
       {back}
       <h1 className="page-title">Fast clip</h1>
-      <FastForm sourceId={source.id} title={source.title} duration={source.duration ?? 0} music={await listMusic(user.id)} />
+      <FastForm
+        sourceId={source.id}
+        title={source.title}
+        duration={source.duration ?? 0}
+        music={await listMusic(user.id)}
+        brand={brand ? sanitizeEdit(brand.edit) : undefined}
+      />
     </div>
   );
 }

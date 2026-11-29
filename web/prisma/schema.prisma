@@ -10,6 +10,10 @@ datasource db {
 // Les statuts sont des String (pas des enums) : le worker Python écrit dans ces tables en SQL brut.
 
 model User {
+  brandTemplateId  String? // template appliqué d'office aux nouveaux clips (préréglage de marque)
+  weeklyDigest     Boolean          @default(true) // résumé de la semaine par email, le lundi matin
+  digestAt         DateTime? // dernier résumé envoyé
+  autopilot        Autopilot?
   purgeDays        Int? // supprime les fichiers des sources plus vieilles que ce nombre de jours ; vide = jamais
   resets           PasswordReset[]
   accounts         Account[]
@@ -76,6 +80,7 @@ model Clip {
   edit         Json // réglages du montage : type Edit de lib/edit.ts
   words        Json? // [{ w, start, end }] relatifs au début du clip, écrits par le worker ou corrigés par l'utilisateur
   language     String? // langue détectée, pour la voix de synthèse
+  score        Int? // note de viralité de 0 à 100 : celle du moment détecté, puis celle de Claude avec les textes
   meta         Json? // titres, descriptions, hashtags et score proposés par Claude (type ClipMeta de lib/publish.ts)
   publications Publication[]
   status       String        @default("rendering") // rendering | rendered | error
@@ -261,4 +266,15 @@ model Recommendation {
 
   @@unique([userId, platform, externalId])
   @@index([userId, views])
+}
+
+// Pilote automatique : le worker remplit le calendrier des 48 prochaines heures avec les vidéos jamais publiées.
+model Autopilot {
+  userId     String   @id
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  on         Boolean  @default(false)
+  accountIds String[]
+  rule       Json // SeriesRule de lib/publish.ts, heures de Paris
+  text       String   @default("") // ajouté sous chaque légende
+  createdAt  DateTime @default(now())
 }

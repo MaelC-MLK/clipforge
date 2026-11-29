@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { isOwner, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PROVIDER_DOTS, isProvider } from "@/lib/publish";
+import { youtubeCookiesAlert } from "@/lib/storage";
 
 const PATHS = [
   {
@@ -44,15 +45,34 @@ export default async function HomePage() {
     }),
     db.account.count({ where: { userId: user.id } }),
   ]);
-  const [published, scheduled] = await Promise.all([
+  const [published, scheduled, candidates, pilot, cookies] = await Promise.all([
     db.publication.count({ where: { userId: user.id, status: "published" } }),
     db.publication.count({ where: { userId: user.id, status: "scheduled" } }),
+    db.candidate.count({ where: { userId: user.id } }),
+    db.autopilot.findUnique({ where: { userId: user.id } }),
+    isOwner(user) ? youtubeCookiesAlert() : null,
   ]);
+  // Pilote actif : nombre de jours avant que la réserve soit vide, au rythme de la règle.
+  const rule = (pilot?.on ? pilot.rule : null) as { mode?: string; times?: string[]; hours?: number; from?: number; to?: number } | null;
+  const perDay = !rule ? 0 : rule.mode === "interval" ? Math.floor(((rule.to ?? 0) - (rule.from ?? 0)) / (rule.hours || 24)) + 1 : (rule.times?.length ?? 0);
+  const daysLeft = perDay ? Math.floor(ready / perDay) : null;
 
   const todo = [
+    failed > 0 && { href: "/app/calendrier", text: `${failed} publication${failed > 1 ? "s" : ""} en échec à corriger`, tone: "text-red-600" },
+    cookies && { href: "/app/compte#youtube", text: cookies, tone: "text-amber-600" },
+    daysLeft !== null && daysLeft < 3 && {
+      href: "/app/sources",
+      text:
+        ready === 0
+          ? "Réserve vide : le pilote automatique n'a plus rien à publier"
+          : daysLeft === 0
+            ? "Réserve vide d'ici demain au rythme du pilote automatique"
+            : `Réserve vide dans ${daysLeft} jour${daysLeft > 1 ? "s" : ""} au rythme du pilote automatique`,
+      tone: "text-amber-600",
+    },
+    candidates > 0 && { href: "/app/sources", text: `${candidates} moment${candidates > 1 ? "s" : ""} proposé${candidates > 1 ? "s" : ""} à valider ou rejeter`, tone: "text-violet-600" },
     working > 0 && { href: "/app/videos", text: `${working} import${working > 1 ? "s" : ""} ou rendu${working > 1 ? "s" : ""} en cours`, tone: "text-violet-600" },
     ready > 0 && { href: "/app/videos", text: `${ready} vidéo${ready > 1 ? "s" : ""} prête${ready > 1 ? "s" : ""}, jamais publiée${ready > 1 ? "s" : ""}`, tone: "text-emerald-600" },
-    failed > 0 && { href: "/app/calendrier", text: `${failed} publication${failed > 1 ? "s" : ""} en échec`, tone: "text-red-600" },
     accounts === 0 && { href: "/app/reseaux", text: "Aucun réseau connecté : connecte YouTube, TikTok, Instagram ou X", tone: "text-amber-600" },
   ].filter((x): x is { href: string; text: string; tone: string } => Boolean(x));
 

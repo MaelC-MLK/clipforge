@@ -5,10 +5,14 @@ export const FONTS = ["Montserrat", "Bebas Neue", "Lato"] as const; // installé
 export const CROPS = ["face", "center", "manual", "split"] as const;
 export const POSITIONS = ["bottom", "middle", "top"] as const;
 export const PRESETS = ["karaoke", "big"] as const;
+// Formats de sortie, en pixels (même table que FORMATS dans worker/render.py).
+export const FORMAT_SIZES = { "9:16": [1080, 1920], "4:5": [1080, 1350], "1:1": [1080, 1080], "16:9": [1920, 1080] } as const;
+export const FORMATS = Object.keys(FORMAT_SIZES) as (keyof typeof FORMAT_SIZES)[];
 
 export type Word = { w: string; start: number; end: number };
 
 export type Edit = {
+  format: (typeof FORMATS)[number]; // 9:16 par défaut
   crop: (typeof CROPS)[number];
   keyframes: { t: number; x: number }[]; // cadrage manuel : centre horizontal (0 à 1) à l'instant t du clip
   facecam: { x: number; y: number; w: number; h: number }; // mode split : zone de la facecam, en fractions de l'image
@@ -51,6 +55,7 @@ export type Edit = {
 };
 
 export const DEFAULT_EDIT: Edit = {
+  format: "9:16",
   crop: "face",
   keyframes: [],
   facecam: { x: 0, y: 0, w: 0.3, h: 0.3 },
@@ -101,6 +106,7 @@ export function sanitizeEdit(input: unknown): Edit {
   const w = num(cam.w, 0.05, 1, d.facecam.w);
   const h = num(cam.h, 0.05, 1, d.facecam.h);
   return {
+    format: pick(i.format, FORMATS, d.format),
     crop: pick(i.crop, CROPS, d.crop),
     keyframes: (Array.isArray(i.keyframes) ? i.keyframes : [])
       .slice(0, 100)

@@ -8,3 +8,4 @@ anthropic
 demucs  # voix isolée ; torch est installé à part, version processeur (voir Dockerfile)
 scenedetect  # changements de plan, pour le suivi du visage
 requests
+tzdata  # fuseau Europe/Paris du pilote automatique (image slim sans base des fuseaux)

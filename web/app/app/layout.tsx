@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { isOwner, requireUser } from "@/lib/auth";
 import { usesSubscription } from "@/lib/claude";
 import { db } from "@/lib/db";
+import { youtubeCookiesAlert } from "@/lib/storage";
 import { logout } from "../actions";
 import { ThemeToggle } from "../theme-toggle";
 import { MobileNav, SideNav } from "./nav";
@@ -15,6 +16,7 @@ const Logo = ({ className = "" }: { className?: string }) => (
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const failed = await db.publication.count({ where: { userId: user.id, status: "failed" } });
+  const cookies = isOwner(user) ? await youtubeCookiesAlert() : null;
   return (
     <div className="app-shell min-h-screen md:pl-[17rem]">
       {/* Mobile : logo en haut, onglets en bas. À partir de md : une seule colonne fixe à gauche. */}
@@ -54,6 +56,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           Il te manque une clé API Claude pour l&apos;analyse des meilleurs moments et les textes de publication.{" "}
           <Link href="/app/compte#cle" className="font-medium underline">
             L&apos;ajouter
+          </Link>
+        </p>
+      )}
+      {cookies && (
+        <p role="alert" className="mx-4 mt-3 rounded-2xl border border-amber-300/60 bg-amber-100/70 px-4 py-2 text-center text-sm text-amber-800 backdrop-blur md:mx-8">
+          {cookies}{" "}
+          <Link href="/app/compte#youtube" className="font-medium underline">
+            Ouvrir Compte
           </Link>
         </p>
       )}

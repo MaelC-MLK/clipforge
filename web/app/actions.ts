@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createSession, destroySession, isOwner, requireUser, signupsOpen } from "@/lib/auth";
-import { checkKey, generateClipMeta, usesSubscription } from "@/lib/claude";
+import { checkKey, generateClipMeta, generateHooks, usesSubscription } from "@/lib/claude";
 import { costUsd, estimateAnalysisUsd, monthSpentUsd } from "@/lib/cost";
 import { decrypt, encrypt } from "@/lib/crypto";
 import { db } from "@/lib/db";
@@ -185,6 +185,11 @@ async function newClip(input: { sourceId: string; title: string; start: number; 
   const full = await storageError(user);
   if (full) return { error: full };
 
+  // Clip tiré d'un moment proposé (mêmes bornes à 2 s près) : il garde sa note.
+  const moment = await db.candidate.findFirst({
+    where: { userId: user.id, sourceId: source.id, start: { gte: start - 2, lte: start + 2 }, end: { gte: end - 2, lte: end + 2 } },
+    orderBy: { score: "desc" },
+  });
   const clip = await db.clip.create({
     data: {
       userId: user.id,
@@ -193,6 +198,7 @@ async function newClip(input: { sourceId: string; title: string; start: number; 
       start,
       end,
       edit,
+      score: moment?.score ?? null,
     },
   });
   await db.job.create({ data: { userId: user.id, clipId: clip.id, type: "render", payload: { clipId: clip.id } } });
@@ -359,7 +365,7 @@ export async function generateMeta(clipId: string, language: string): Promise<Fo
       },
     });
   if ("error" in result) return { error: result.error };
-  await db.clip.update({ where: { id: clip.id }, data: { meta: result.meta } });
+  await db.clip.update({ where: { id: clip.id }, data: { meta: result.meta, score: result.meta.viralScore } });
   return { ok: "Textes proposés par Claude.", meta: result.meta };
 }
 
@@ -557,7 +563,7 @@ export async function createClipsBatch(input: { sourceId: string; candidateIds: 
 
   for (const c of candidates) {
     const clip = await db.clip.create({
-      data: { userId: user.id, sourceId: source.id, title: c.title.slice(0, 150), start: c.start, end: Math.min(c.end, c.start + MAX_CLIP_SECONDS), edit },
+      data: { userId: user.id, sourceId: source.id, title: c.title.slice(0, 150), start: c.start, end: Math.min(c.end, c.start + MAX_CLIP_SECONDS), edit, score: c.score },
     });
     await db.job.create({ data: { userId: user.id, clipId: clip.id, type: "render", payload: { clipId: clip.id } } });
   }
@@ -772,5 +778,79 @@ export async function deleteYoutubeCookies() {
   const user = await requireUser();
   if (!isOwner(user)) return;
   await rm(abs(YOUTUBE_COOKIES), { force: true });
+  revalidatePath("/app/compte");
+}
+
+// --- Accroches, préréglage de marque, pilote automatique, résumé hebdo ---
+
+/** Quatre accroches proposées par Claude pour un passage de la source, d'après le transcript de l'analyse. Compté dans Usage. */
+export async function suggestHooks(input: { sourceId: string; start: number; end: number; title: string }): Promise<FormState & { hooks?: string[] }> {
+  const user = await requireUser();
+  const analysis = await db.analysis.findFirst({ where: { sourceId: String(input.sourceId), userId: user.id }, select: { transcript: true } });
+  const lines = Array.isArray(analysis?.transcript) ? (analysis.transcript as [number, string][]) : [];
+  const start = Number(input.start) || 0;
+  const end = Number(input.end) || 0;
+  const transcript = lines
+    .filter(([t]) => t >= start - 5 && t <= end)
+    .map(([, text]) => text)
+    .join(" ")
+    .slice(0, 6000);
+  const title = String(input.title ?? "").slice(0, 150);
+  if (!transcript && !title) return { error: "Donne un titre au clip ou lance l'analyse de la vidéo : Claude a besoin de savoir de quoi parle le passage." };
+  const subscription = usesSubscription(user);
+  if (!subscription && !user.keyEncrypted) return { error: NO_KEY };
+  if (!subscription && (await monthSpentUsd(user.id)) >= user.monthlyBudgetUsd) return { error: "Budget Claude du mois atteint. Augmente-le dans Compte." };
+
+  const result = await generateHooks(subscription ? null : decrypt(user.keyEncrypted!), { title, transcript }, "la langue du transcript (français par défaut)");
+  if (result.model)
+    await db.usage.create({
+      data: {
+        userId: user.id,
+        model: result.model,
+        inputTokens: result.inputTokens ?? 0,
+        outputTokens: result.outputTokens ?? 0,
+        costUsd: subscription ? 0 : costUsd(result.model, result.inputTokens ?? 0, result.outputTokens ?? 0),
+      },
+    });
+  if ("error" in result) return { error: result.error };
+  return { hooks: result.hooks };
+}
+
+/** Template appliqué d'office aux nouveaux clips. "" = aucun. */
+export async function setBrandTemplate(id: string): Promise<FormState> {
+  const user = await requireUser();
+  const template = id ? await db.template.findFirst({ where: { id: String(id), userId: user.id } }) : null;
+  if (id && !template) return { error: "Template introuvable." };
+  await db.user.update({ where: { id: user.id }, data: { brandTemplateId: template?.id ?? null } });
+  return { ok: template ? `« ${template.name} » s'applique désormais à chaque nouveau clip.` : "Plus de préréglage de marque." };
+}
+
+/** Règle du pilote automatique (voir autopilot() dans worker/worker.py). */
+export async function saveAutopilot(input: { on: boolean; accountIds: string[]; rule: unknown; text: string }): Promise<FormState> {
+  const user = await requireUser();
+  const ids = (Array.isArray(input.accountIds) ? input.accountIds : []).slice(0, 20).map(String);
+  const accounts = await db.account.findMany({ where: { id: { in: ids }, userId: user.id }, select: { id: true } });
+  if (input.on && accounts.length === 0) return { error: "Choisis au moins un compte." };
+  const r = (input.rule ?? {}) as Record<string, unknown>;
+  let rule;
+  if (r.mode === "interval") {
+    const hours = Math.min(24, Math.max(1, Math.round(Number(r.hours) || 0)));
+    const from = Math.min(23, Math.max(0, Math.round(Number(r.from) || 0)));
+    const to = Math.min(23, Math.max(from, Math.round(Number(r.to) || 0)));
+    rule = { mode: "interval", hours, from, to };
+  } else {
+    const times = (Array.isArray(r.times) ? r.times : []).map(String).filter((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)).slice(0, 12);
+    if (input.on && times.length === 0) return { error: "Ajoute au moins une heure de sortie." };
+    rule = { mode: "daily", times: [...new Set(times)].sort() };
+  }
+  const data = { on: Boolean(input.on), accountIds: accounts.map((a) => a.id), rule, text: String(input.text ?? "").trim().slice(0, 500) };
+  await db.autopilot.upsert({ where: { userId: user.id }, create: { userId: user.id, ...data }, update: data });
+  revalidatePath("/app/calendrier");
+  return { ok: data.on ? "Pilote automatique activé : il remplit les 48 prochaines heures, toutes les 10 minutes." : "Pilote automatique en pause." };
+}
+
+export async function setWeeklyDigest(on: boolean) {
+  const user = await requireUser();
+  await db.user.update({ where: { id: user.id }, data: { weeklyDigest: Boolean(on) } });
   revalidatePath("/app/compte");
 }

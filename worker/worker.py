@@ -16,6 +16,7 @@ import uuid
 import wave
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import psycopg
 import yt_dlp
@@ -26,7 +27,7 @@ import publish as networks
 from crypto import decrypt, encrypt
 from detect import (BUCKET, bucket_mean, build_candidates, clean_moments, cli_answer, combine, cost_usd, format_slice,
                     normalize, slices, spread)
-from render import (build_ass, build_srt, keep_intervals, loud_peaks, remap_words, render_cmd, smooth,
+from render import (build_ass, build_srt, keep_intervals, loud_peaks, out_size, remap_words, render_cmd, smooth,
                     speech_segments, thumb_cmd, voice_cmd)
 
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
@@ -387,7 +388,7 @@ def track_face(video: Path, start: float, duration: float, on_progress, cuts: li
 
 
 def render(conn, job):
-    """Produit un clip vertical à partir des réglages de Clip.edit (voir web/lib/edit.ts)."""
+    """Produit un clip (vertical par défaut) à partir des réglages de Clip.edit (voir web/lib/edit.ts)."""
     check_disk()
     clip = conn.execute(
         'SELECT c.*, s."filePath", s."proxyPath" FROM "Clip" c JOIN "Source" s ON s.id = c."sourceId" WHERE c.id = %s',
@@ -464,7 +465,7 @@ def render(conn, job):
     if has_ass:
         (folder / "subs.ass").write_text(
             build_ass(timed if subtitles else [], edit.get("subStyle"), hook, watermark, out_duration,
-                      hook_full=bool(edit.get("hookFull")), hook_style=edit.get("hookStyle")), encoding="utf-8")
+                      hook_full=bool(edit.get("hookFull")), hook_style=edit.get("hookStyle"), size=out_size(edit)), encoding="utf-8")
     if subtitles:
         (folder / "clip.srt").write_text(build_srt(timed), encoding="utf-8")
 
@@ -657,10 +658,11 @@ def claude_moments(conn, user: dict, transcript: list[tuple[float, str]], durati
         raise Fatal("Aucune clé API Claude sur ce compte. Ajoute-la dans Compte, puis relance l'analyse.")
     client = None if subscription else anthropic.Anthropic(api_key=decrypt(user["keyEncrypted"], os.environ["MASTER_KEY"]))
     parts = slices(transcript)
+    context = winners(conn, user["id"])
     moments = []
     for i, part in enumerate(parts):
         if subscription:  # pas de facture : ni budget ni coût, seulement les tokens pour mémoire
-            found, tokens_in, tokens_out = claude_cli(MOMENTS_PROMPT, format_slice(part), MOMENTS_SCHEMA)
+            found, tokens_in, tokens_out = claude_cli(MOMENTS_PROMPT, context + format_slice(part), MOMENTS_SCHEMA)
             conn.execute(
                 'INSERT INTO "Usage" (id, "userId", model, "inputTokens", "outputTokens", "costUsd") VALUES (%s, %s, %s, %s, %s, 0)',
                 [uuid.uuid4().hex, user["id"], CLAUDE_MODEL, tokens_in, tokens_out],
@@ -682,7 +684,7 @@ def claude_moments(conn, user: dict, transcript: list[tuple[float, str]], durati
                 model=CLAUDE_MODEL, max_tokens=16000,
                 betas=["server-side-fallback-2026-07-01"], fallbacks="default",  # si le modèle décline, l'API bascule seule sur un autre
                 system=MOMENTS_PROMPT,
-                messages=[{"role": "user", "content": format_slice(part)}],
+                messages=[{"role": "user", "content": context + format_slice(part)}],
                 output_config={"effort": "medium", "format": {"type": "json_schema", "schema": MOMENTS_SCHEMA}},
             )
         except anthropic.AuthenticationError:
@@ -894,6 +896,182 @@ def purge(conn):
 HANDLERS = {"ingest": ingest, "render": render, "analyze": analyze, "publish": publish, "stats": stats}
 
 
+PARIS = ZoneInfo("Europe/Paris")
+# Plafonds par compte sur 24 heures (même table que DAILY_LIMITS dans web/lib/publish.ts).
+DAILY_LIMITS = {"youtube": 100, "tiktok": 5, "instagram": 100, "x": 100}
+AUTOPILOT_HOURS = 48  # le pilote remplit le calendrier jusqu'à cette distance
+
+
+def autopilot_slots(rule: dict, start: datetime, end: datetime) -> list[datetime]:
+    """Créneaux de la règle (heures de Paris) dans ]start, end], en UTC sans fuseau comme la base.
+
+    daily : chaque jour aux heures données. interval : toutes les `hours` heures à partir de `from` h, jusqu'à `to` h.
+    Les créneaux sont calés sur la journée, pas sur l'instant du calcul : deux passages donnent les mêmes heures.
+    """
+    first = start.replace(tzinfo=timezone.utc).astimezone(PARIS).date()
+    last = end.replace(tzinfo=timezone.utc).astimezone(PARIS).date()
+    slots = []
+    day = first
+    while day <= last:
+        midnight = datetime(day.year, day.month, day.day, tzinfo=PARIS)
+        if rule.get("mode") == "interval":
+            hours = float(rule.get("hours") or 0)
+            if hours <= 0:
+                return []
+            minutes, stop = float(rule.get("from", 8)) * 60, float(rule.get("to", 22)) * 60
+            while minutes <= stop:
+                slots.append(midnight + timedelta(minutes=minutes))
+                minutes += hours * 60
+        else:
+            for t in rule.get("times") or []:
+                try:
+                    h, m = (int(x) for x in str(t).split(":")[:2])
+                    slots.append(datetime(day.year, day.month, day.day, h, m, tzinfo=PARIS))
+                except ValueError:
+                    continue
+        day += timedelta(days=1)
+    utc_slots = (s.astimezone(timezone.utc).replace(tzinfo=None) for s in slots)
+    return sorted(s for s in utc_slots if start < s <= end)
+
+
+def caption(text: dict | None) -> str:
+    """Légende finale : texte suivi des hashtags (comme caption() dans web/lib/publish.ts)."""
+    if not text:
+        return ""
+    tags = " ".join("#" + re.sub(r"\s+", "", str(h).lstrip("#")) for h in text.get("hashtags") or [])
+    return "\n\n".join(p for p in [str(text.get("description") or "").strip(), tags] if p)
+
+
+def autopilot_texts(provider: str, title: str, meta: dict | None, extra: str) -> tuple[str, str]:
+    """(titre, description) d'une publication du pilote : textes proposés par Claude s'il y en a, sinon le titre du clip."""
+    meta = meta or {}
+
+    def add(body: str) -> str:
+        return "\n\n".join(p for p in [body, extra.strip()] if p)
+
+    if provider == "youtube":
+        shorts = meta.get("shorts") or {}
+        return str(shorts.get("title") or title)[:100], add(caption(shorts))[:4000]
+    if provider == "x":
+        return "", add(str((meta.get("tiktok") or {}).get("title") or title))[:280]
+    return "", add(caption(meta.get("tiktok" if provider == "tiktok" else "reels")) or title)[:2200]
+
+
+def autopilot(conn):
+    """Remplit les créneaux libres des 48 prochaines heures avec les clips rendus jamais publiés, les mieux notés d'abord."""
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    for pilot in conn.execute('SELECT * FROM "Autopilot" WHERE "on"').fetchall():
+        accounts = conn.execute('SELECT id, provider FROM "Account" WHERE "userId" = %s AND id = ANY(%s)',
+                                [pilot["userId"], pilot["accountIds"]]).fetchall()
+        if not accounts:
+            continue
+        ids = [a["id"] for a in accounts]
+        for slot in autopilot_slots(pilot["rule"] or {}, now + timedelta(minutes=5), now + timedelta(hours=AUTOPILOT_HOURS)):
+            taken = conn.execute(
+                'SELECT 1 FROM "Publication" WHERE "accountId" = ANY(%s) AND status <> %s AND "scheduledAt" BETWEEN %s AND %s LIMIT 1',
+                [ids, "failed", slot - timedelta(minutes=10), slot + timedelta(minutes=10)],
+            ).fetchone()
+            if taken:
+                continue
+            clip = conn.execute(
+                'SELECT id, title, meta FROM "Clip" c WHERE "userId" = %s AND status = %s '
+                'AND NOT EXISTS (SELECT 1 FROM "Publication" p WHERE p."clipId" = c.id) '
+                """ORDER BY COALESCE(score, -1) DESC, "createdAt" LIMIT 1""",
+                [pilot["userId"], "rendered"],
+            ).fetchone()
+            if clip is None:  # réserve vide
+                break
+            for account in accounts:
+                busy = conn.execute(
+                    'SELECT COUNT(*) AS n FROM "Publication" WHERE "accountId" = %s AND status <> %s AND "scheduledAt" BETWEEN %s AND %s',
+                    [account["id"], "failed", slot - timedelta(hours=24), slot + timedelta(hours=24)],
+                ).fetchone()["n"]
+                if busy >= DAILY_LIMITS.get(account["provider"], 100):
+                    continue
+                title, description = autopilot_texts(account["provider"], clip["title"], clip["meta"], pilot["text"])
+                publication = uuid.uuid4().hex
+                conn.execute(
+                    'INSERT INTO "Publication" (id, "userId", "clipId", "accountId", "scheduledAt", title, description) '
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    [publication, pilot["userId"], clip["id"], account["id"], slot, title, description],
+                )
+                conn.execute(
+                    'INSERT INTO "Job" (id, "userId", "clipId", type, payload, "runAt") VALUES (%s, %s, %s, %s, %s, %s)',
+                    [uuid.uuid4().hex, pilot["userId"], clip["id"], "publish", Jsonb({"publicationId": publication}), slot],
+                )
+            print(f"Pilote {pilot['userId']} : clip {clip['id']} à {slot}.", flush=True)
+
+
+def spaced(n: int) -> str:
+    return f"{n:,}".replace(",", " ")
+
+
+def digest_text(s: dict, app: str) -> str:
+    """Corps du résumé de la semaine. s : published, views, best (titre, vues) ou None, scheduled, reserve, failed."""
+    lines = [f"Cette semaine sur Hooklip : {s['published']} vidéo(s) publiée(s)" + (f", {spaced(s['views'])} vues relevées." if s["views"] else ".")]
+    if s["best"]:
+        lines.append(f"Meilleur post : « {s['best'][0]} » ({spaced(s['best'][1])} vues).")
+    lines.append(f"À venir : {s['scheduled']} publication(s) programmée(s) sur les 7 prochains jours.")
+    lines.append(f"En réserve : {s['reserve']} vidéo(s) prête(s) jamais publiée(s)." + (" Pense à en préparer d'autres." if s["reserve"] < 3 else ""))
+    if s["failed"]:
+        lines.append(f"Attention : {s['failed']} publication(s) en échec, à relancer depuis le calendrier.")
+    lines += ["", f"Tout voir : {app}/app", "", "Pour ne plus recevoir ce résumé : page Compte, « Résumé de la semaine »."]
+    return "\n".join(lines)
+
+
+def digest(conn):
+    """Le lundi à partir de 8 h (Paris), un résumé de la semaine à chaque utilisateur qui a déjà publié et ne l'a pas désactivé."""
+    local = datetime.now(PARIS)
+    if local.weekday() != 0 or local.hour < 8:
+        return
+    users = conn.execute(
+        f"""SELECT u.id, u.email FROM "User" u WHERE u."weeklyDigest" AND (u."digestAt" IS NULL OR u."digestAt" < {NOW} - interval '6 days')
+        AND EXISTS (SELECT 1 FROM "Publication" p WHERE p."userId" = u.id)"""
+    ).fetchall()
+    app = os.environ.get("APP_URL", "http://localhost:3000").rstrip("/")
+    week = f"""p."userId" = %s AND p."scheduledAt" > {NOW} - interval '7 days' AND p."scheduledAt" <= {NOW}"""
+    for user in users:
+        row = conn.execute(
+            "SELECT COUNT(*) FILTER (WHERE status IN ('published', 'draft_sent')) AS published, COALESCE(SUM(views), 0) AS views, "
+            f"""COUNT(*) FILTER (WHERE status = 'failed') AS failed FROM "Publication" p WHERE {week}""",
+            [user["id"]],
+        ).fetchone()
+        best = conn.execute(
+            f'SELECT c.title, p.views FROM "Publication" p JOIN "Clip" c ON c.id = p."clipId" WHERE {week} AND p.views > 0 ORDER BY p.views DESC LIMIT 1',
+            [user["id"]],
+        ).fetchone()
+        scheduled = conn.execute(
+            f"""SELECT COUNT(*) AS n FROM "Publication" WHERE "userId" = %s AND status = 'scheduled' AND "scheduledAt" <= {NOW} + interval '7 days'""",
+            [user["id"]],
+        ).fetchone()["n"]
+        reserve = conn.execute(
+            'SELECT COUNT(*) AS n FROM "Clip" c WHERE "userId" = %s AND status = %s AND NOT EXISTS (SELECT 1 FROM "Publication" p WHERE p."clipId" = c.id)',
+            [user["id"], "rendered"],
+        ).fetchone()["n"]
+        summary = {"published": row["published"], "views": row["views"], "failed": row["failed"], "scheduled": scheduled, "reserve": reserve,
+                   "best": (best["title"], best["views"]) if best else None}
+        # Marqué envoyé même sans SMTP : pas de nouvel essai toutes les 10 minutes.
+        conn.execute(f'UPDATE "User" SET "digestAt" = {NOW} WHERE id = %s', [user["id"]])
+        try:
+            networks.send_mail(user["email"], "Hooklip : ta semaine", digest_text(summary, app))
+        except Exception:
+            traceback.print_exc()
+
+
+def winners(conn, user_id: str) -> str:
+    """Boucle de retour : les posts qui ont le mieux marché, donnés à Claude pour orienter le choix des moments."""
+    rows = conn.execute(
+        'SELECT c.title, MAX(p.views) AS views FROM "Publication" p JOIN "Clip" c ON c.id = p."clipId" '
+        'WHERE p."userId" = %s AND p.views > 0 GROUP BY c.id, c.title ORDER BY views DESC LIMIT 5',
+        [user_id],
+    ).fetchall()
+    if len(rows) < 2:
+        return ""
+    lines = "\n".join(f"- « {r['title']} » : {r['views']} vues" for r in rows)
+    return ("Les clips de ce créateur qui ont le mieux marché (indication, pas une règle) :\n" + lines
+            + "\nFavorise les moments du même genre, sans écarter un moment fort d'un autre genre.\n\nTranscript :\n")
+
+
 RECO_KEEP = 30  # clips gardés par niche et par relevé
 PERIOD_DAYS = {"day": 1, "week": 7}
 
@@ -1017,10 +1195,11 @@ def main():
                     traceback.print_exc()
             if time.time() - last_purge > float(os.environ.get("PURGE_EVERY_SECONDS", "600")):
                 last_purge = time.time()
-                try:
-                    purge(conn)
-                except Exception:
-                    traceback.print_exc()
+                for task in (purge, autopilot, digest):  # une tâche en panne ne bloque pas les autres
+                    try:
+                        task(conn)
+                    except Exception:
+                        traceback.print_exc()
             job = conn.execute(CLAIM).fetchone()
             if job:
                 print(f"Job {job['id']} ({job['type']}), tentative {job['attempts']}", flush=True)

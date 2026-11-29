@@ -1,11 +1,12 @@
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isProvider } from "@/lib/publish";
+import { Autopilot, type Rule } from "./autopilot";
 import { Calendar } from "./calendar";
 
 export default async function CalendarPage() {
   const user = await requireUser();
-  const [rows, clips, accounts] = await Promise.all([
+  const [rows, clips, accounts, pilot] = await Promise.all([
     db.publication.findMany({
       where: { userId: user.id },
       orderBy: { scheduledAt: "desc" },
@@ -20,7 +21,9 @@ export default async function CalendarPage() {
       select: { id: true, title: true, start: true, end: true, _count: { select: { publications: true } } },
     }),
     db.account.findMany({ where: { userId: user.id }, orderBy: { createdAt: "asc" } }),
+    db.autopilot.findUnique({ where: { userId: user.id } }),
   ]);
+  const usable = accounts.flatMap((a) => (isProvider(a.provider) ? [{ id: a.id, provider: a.provider, name: a.name }] : []));
 
   return (
     <div className="space-y-5">
@@ -28,11 +31,16 @@ export default async function CalendarPage() {
         <h1 className="page-title">Calendrier</h1>
         <p className="mt-1 text-sm text-slate-500">Clique sur un jour pour voir ses publications ou y programmer une vidéo de ta réserve.</p>
       </div>
+      <Autopilot
+        initial={pilot && { on: pilot.on, accountIds: pilot.accountIds, rule: pilot.rule as Rule, text: pilot.text }}
+        accounts={usable}
+        reserve={clips.filter((c) => c._count.publications === 0).length}
+      />
       <Calendar
         reserve={clips
           .map((c) => ({ id: c.id, title: c.title, seconds: c.end - c.start, posts: c._count.publications }))
           .sort((a, b) => Number(a.posts > 0) - Number(b.posts > 0))}
-        accounts={accounts.flatMap((a) => (isProvider(a.provider) ? [{ id: a.id, provider: a.provider, name: a.name }] : []))}
+        accounts={usable}
         items={rows.flatMap((p) =>
           isProvider(p.account.provider)
             ? [

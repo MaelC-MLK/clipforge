@@ -34,9 +34,9 @@ function Choice<T extends string>({ value, options, onChange }: { value: T; opti
 }
 
 /** Étape 2 : quelques réglages sur toute la vidéo, puis rendu et page de publication. */
-export function FastForm({ sourceId, title: initialTitle, duration, music }: { sourceId: string; title: string; duration: number; music: string[] }) {
+export function FastForm({ sourceId, title: initialTitle, duration, music, brand }: { sourceId: string; title: string; duration: number; music: string[]; brand?: Edit }) {
   const [title, setTitle] = useState(initialTitle);
-  const [edit, setEdit] = useState<Edit>({ ...DEFAULT_EDIT, crop: "center", subtitles: false });
+  const [edit, setEdit] = useState<Edit>(brand ?? { ...DEFAULT_EDIT, crop: "center", subtitles: false }); // préréglage de marque s'il y en a un
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const set = <K extends keyof Edit>(key: K, value: Edit[K]) => setEdit((e) => ({ ...e, [key]: value }));

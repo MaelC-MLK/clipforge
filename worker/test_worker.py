@@ -503,5 +503,49 @@ class DownloadErrorTest(unittest.TestCase):
         self.assertNotIsInstance(download_error("HTTP Error 503", False), Fatal)
 
 
+class AutopilotTest(unittest.TestCase):
+    def test_daily_slots_in_paris_time(self):
+        from datetime import datetime
+        # 29 novembre 2026 à 10 h UTC = 11 h à Paris (heure d'hiver).
+        start, end = datetime(2026, 11, 29, 10), datetime(2026, 12, 1, 10)
+        slots = worker.autopilot_slots({"mode": "daily", "times": ["12:00", "18:30"]}, start, end)
+        self.assertEqual(slots, [datetime(2026, 11, 29, 11), datetime(2026, 11, 29, 17, 30), datetime(2026, 11, 30, 11), datetime(2026, 11, 30, 17, 30)])
+
+    def test_interval_slots_anchored_on_from(self):
+        from datetime import datetime
+        start, end = datetime(2026, 11, 29, 10), datetime(2026, 11, 30, 0)
+        slots = worker.autopilot_slots({"mode": "interval", "hours": 6, "from": 8, "to": 22}, start, end)
+        # 8 h, 14 h, 20 h à Paris ; 8 h est déjà passé à 11 h.
+        self.assertEqual(slots, [datetime(2026, 11, 29, 13), datetime(2026, 11, 29, 19)])
+        self.assertEqual(worker.autopilot_slots({"mode": "interval", "hours": 0}, start, end), [])
+
+    def test_texts(self):
+        meta = {"shorts": {"title": "Titre court", "description": "Desc", "hashtags": ["#a", "b c"]},
+                "tiktok": {"title": "Accroche", "description": "Tik", "hashtags": ["x"]}, "reels": {"title": "", "description": "", "hashtags": []}}
+        self.assertEqual(worker.autopilot_texts("youtube", "Clip", meta, ""), ("Titre court", "Desc\n\n#a #bc"))
+        self.assertEqual(worker.autopilot_texts("tiktok", "Clip", meta, "@moi"), ("", "Tik\n\n#x\n\n@moi"))
+        self.assertEqual(worker.autopilot_texts("instagram", "Clip", meta, ""), ("", "Clip"))
+        self.assertEqual(worker.autopilot_texts("x", "Clip", None, "y" * 300)[1], ("Clip\n\n" + "y" * 300)[:280])
+
+    def test_digest(self):
+        text = worker.digest_text({"published": 3, "views": 12500, "best": ("Le but", 9000), "scheduled": 4, "reserve": 1, "failed": 2}, "https://h.io")
+        self.assertIn("12 500 vues", text)
+        self.assertIn("« Le but » (9 000 vues)", text)
+        self.assertIn("préparer d'autres", text)
+        self.assertIn("2 publication(s) en échec", text)
+        self.assertIn("https://h.io/app", text)
+
+
+class FormatTest(unittest.TestCase):
+    def test_square_and_landscape(self):
+        graph = render_cmd(Path("/s.mp4"), Path("/o.mp4"), 0, 10, (1920, 1080), "30", {"format": "1:1"}, [(0.0, 0.5)])
+        self.assertIn("crop=1080:1080:", " ".join(graph))
+        wide = " ".join(render_cmd(Path("/s.mp4"), Path("/o.mp4"), 0, 10, (1920, 1080), "30", {"format": "16:9"}, [(0.0, 0.5)]))
+        self.assertIn("scale=1920:1080", wide)
+        ass = build_ass([], hook="Titre", duration=5, size=(1080, 1080))
+        self.assertIn("PlayResY: 1080", ass)
+        self.assertIn("Style: Hook,Montserrat,50,", ass)  # 84 x 0.6 : taille plancher
+
+
 if __name__ == "__main__":
     unittest.main()

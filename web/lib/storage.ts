@@ -1,5 +1,6 @@
-import { readdir, stat, statfs } from "node:fs/promises";
+import { readdir, readFile, stat, statfs } from "node:fs/promises";
 import path from "node:path";
+import { cookiesExpiry } from "./cookies";
 import { db } from "./db";
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR ?? "../data");
@@ -82,6 +83,7 @@ export async function listLibrary(userId: string) {
       error: c.error,
       progress: c.jobs[0]?.progress ?? 0,
       posts: c._count.publications,
+      score: c.score,
     })),
   };
 }
@@ -144,3 +146,21 @@ export async function sourceState(userId: string, sourceId: string) {
 export type SourceState = Awaited<ReturnType<typeof sourceState>>;
 
 export type ClipRow = Awaited<ReturnType<typeof listClips>>[number];
+
+/** Alerte à montrer au propriétaire quand les imports YouTube vont échouer, ou échouent déjà. null si tout va bien. */
+export async function youtubeCookiesAlert(): Promise<string | null> {
+  const file = abs(YOUTUBE_COOKIES);
+  const [text, info] = await Promise.all([readFile(file, "utf8").catch(() => null), stat(file).catch(() => null)]);
+  if (text === null || !info) return null; // pas de cookies : rien à surveiller, la page Compte explique comment en mettre
+  // Refus de YouTube après le dépôt du fichier : le worker écrit ce message (download_error dans worker/worker.py).
+  const refused = await db.job.findFirst({
+    where: { type: "ingest", status: "failed", error: { contains: "cookies YouTube enregistrés ne sont plus valides" }, updatedAt: { gt: info.mtime } },
+  });
+  if (refused) return "YouTube refuse les cookies du serveur : les imports YouTube échouent. Renouvelle-les dans Compte.";
+  const expiry = cookiesExpiry(text);
+  if (!expiry) return null;
+  const days = Math.floor((expiry.getTime() - Date.now()) / 86_400_000);
+  if (days < 0) return "Les cookies YouTube du serveur ont expiré : les imports YouTube vont échouer. Renouvelle-les dans Compte.";
+  if (days <= 7) return `Les cookies YouTube du serveur expirent dans ${days} jour${days > 1 ? "s" : ""}. Pense à les renouveler dans Compte.`;
+  return null;
+}

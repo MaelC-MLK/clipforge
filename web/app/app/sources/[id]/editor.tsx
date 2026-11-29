@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import { CROPS, DEFAULT_EDIT, type Edit, FONTS, keyframeX, MAX_PARTS, MIN_PART_SECONDS, POSITIONS, PRESETS, splitParts, type Word } from "@/lib/edit";
+import { CROPS, DEFAULT_EDIT, type Edit, FONTS, FORMAT_SIZES, FORMATS, keyframeX, MAX_PARTS, MIN_PART_SECONDS, POSITIONS, PRESETS, splitParts, type Word } from "@/lib/edit";
 import type { SourceState } from "@/lib/storage";
 import { MAX_CLIP_SECONDS, MUSIC_EXT } from "@/lib/upload";
 import { HookStyleFields } from "../../hook-style";
@@ -10,7 +10,7 @@ import { Moments } from "./moments";
 import { Series } from "./series";
 import type { Provider } from "@/lib/publish";
 import { ConfirmButton } from "../../confirm-button";
-import { cancelRenders, createClip, createClipsBatch, deleteClip, deleteMusic, deleteTemplate, getClipWords, rerenderClips, saveTemplate, splitSource } from "../../../actions";
+import { cancelRenders, createClip, createClipsBatch, deleteClip, deleteMusic, deleteTemplate, getClipWords, rerenderClips, saveTemplate, setBrandTemplate, splitSource, suggestHooks } from "../../../actions";
 
 const CROP_LABELS: Record<(typeof CROPS)[number], string> = {
   face: "Suivi automatique du visage",
@@ -65,8 +65,7 @@ function Slider(props: { id: string; label: string; value: number; min: number; 
   );
 }
 
-const PW = 540; // l'aperçu est dessiné en 540x960, la moitié du rendu final
-const PH = 960;
+const PW = 540; // l'aperçu est dessiné en 540 de large, la moitié du rendu 9:16 ; la hauteur suit le format
 
 /** Aperçu vertical approximatif, dessiné à partir de la vidéo basse résolution en cours de lecture. */
 /** Découpe toute la vidéo en parties de même durée, avec les réglages de l'éditeur. */
@@ -119,6 +118,8 @@ function Preview(props: { video: RefObject<HTMLVideoElement | null>; edit: Edit;
   const canvas = useRef<HTMLCanvasElement>(null);
   const second = useRef<HTMLVideoElement>(null);
   const { video, edit, start, end, manualX } = props;
+  const [fw, fh] = FORMAT_SIZES[edit.format];
+  const PH = Math.round((PW * fh) / fw);
 
   useEffect(() => {
     let frame = 0;
@@ -228,11 +229,11 @@ function Preview(props: { video: RefObject<HTMLVideoElement | null>; edit: Edit;
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [video, edit, start, end, manualX]);
+  }, [video, edit, start, end, manualX, PH]);
 
   return (
     <div>
-      <canvas ref={canvas} width={PW} height={PH} className="mx-auto w-full max-w-[270px] rounded bg-black" aria-label="Aperçu vertical du clip" />
+      <canvas ref={canvas} width={PW} height={PH} className="mx-auto w-full max-w-[270px] rounded bg-black" aria-label={`Aperçu du clip au format ${edit.format}`} />
       {edit.stackSourceId && edit.crop !== "split" && (
         <video ref={second} src={`/api/sources/${edit.stackSourceId}/video`} muted loop autoPlay playsInline className="hidden" />
       )}
@@ -286,8 +287,10 @@ export function Editor({
   musicFiles,
   sources,
   templates,
+  brandId,
   accounts,
 }: {
+  brandId: string | null;
   accounts: { id: string; provider: Provider; name: string }[];
   purged: boolean;
   sourceId: string;
@@ -307,7 +310,9 @@ export function Editor({
   const [start, setStart] = useState(0);
   const [end, setEnd] = useState(Math.min(30, duration));
   const [title, setTitle] = useState("");
-  const [edit, setEdit] = useState<Edit>(DEFAULT_EDIT);
+  // Préréglage de marque : les nouveaux clips partent de ce template.
+  const [edit, setEdit] = useState<Edit>(() => ({ ...DEFAULT_EDIT, ...templates.find((t) => t.id === brandId)?.edit }));
+  const [hooks, setHooks] = useState<string[]>([]);
   const [manualX, setManualX] = useState(0.5);
   const [musicList, setMusicList] = useState(musicFiles);
   const [templateId, setTemplateId] = useState("");
@@ -455,8 +460,27 @@ export function Editor({
 
         <Section title="Cadrage" open>
           <div>
+            <label className="label" htmlFor="format">
+              Format
+            </label>
+            <div id="format" role="radiogroup" className="flex flex-wrap gap-2">
+              {FORMATS.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  role="radio"
+                  aria-checked={edit.format === f}
+                  onClick={() => set("format", f)}
+                  className={`btn-ghost ${edit.format === f ? "!border-violet-400 text-violet-700" : ""}`}
+                >
+                  {f} {f === "9:16" ? "· TikTok, Shorts" : f === "4:5" ? "· fil Instagram" : f === "1:1" ? "· carré" : "· YouTube, X"}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
             <label className="label" htmlFor="crop">
-              Recadrage vertical 9:16
+              Recadrage
             </label>
             <select id="crop" value={edit.crop} onChange={(e) => set("crop", e.target.value as Edit["crop"])} className="input">
               {CROPS.map((c) => (
@@ -646,6 +670,32 @@ export function Editor({
               Accroche ou titre à l&apos;écran
             </label>
             <input id="hook" value={edit.hook} onChange={(e) => set("hook", e.target.value)} maxLength={80} placeholder="Il ne s'attendait pas à ça…" className="input" />
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={pending}
+                onClick={() =>
+                  run(async () => {
+                    const r = await suggestHooks({ sourceId, start, end, title });
+                    if (r.hooks) setHooks(r.hooks);
+                    return r.error ? r : {};
+                  })
+                }
+              >
+                {pending ? "Claude réfléchit…" : "Proposer des accroches"}
+              </button>
+              {hooks.map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  onClick={() => set("hook", h)}
+                  className={`rounded-full border px-3 py-1 text-sm transition ${edit.hook === h ? "border-violet-400 bg-violet-500/15 text-violet-700" : "border-slate-900/10 hover:border-violet-300"}`}
+                >
+                  {h}
+                </button>
+              ))}
+            </div>
           </div>
           <Check label="Afficher le titre pendant toute la vidéo (sinon 3 secondes)" checked={edit.hookFull} onChange={(v) => set("hookFull", v)} />
           {edit.hook.trim() && <HookStyleFields value={edit.hookStyle ?? DEFAULT_EDIT.hookStyle} onChange={(v) => set("hookStyle", v)} />}
@@ -701,7 +751,21 @@ export function Editor({
             >
               Supprimer
             </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              disabled={!template}
+              title="Chaque nouveau clip part de ce template : police, couleurs, accroche, filigrane…"
+              onClick={() => template && run(async () => {
+                const r = await setBrandTemplate(template.id === brandId ? "" : template.id);
+                router.refresh();
+                return r;
+              })}
+            >
+              {template && template.id === brandId ? "★ Retirer le préréglage de marque" : "☆ Préréglage de marque"}
+            </button>
           </div>
+          {brandId && <p className="text-xs text-slate-500">Préréglage de marque : « {templates.find((t) => t.id === brandId)?.name} », appliqué à chaque nouveau clip.</p>}
           <div className="flex flex-wrap gap-2">
             <input aria-label="Nom du nouveau template" value={templateName} onChange={(e) => setTemplateName(e.target.value)} maxLength={60} placeholder="Nom du template" className="input min-w-0 flex-1" />
             <button

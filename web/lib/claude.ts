@@ -103,18 +103,14 @@ export type MetaResult =
   | { meta: ClipMeta; model: string; inputTokens: number; outputTokens: number }
   | { error: string; model?: string; inputTokens?: number; outputTokens?: number };
 
-/** Demande à Claude les titres, descriptions, hashtags et le score d'un clip, avec la clé de l'utilisateur ou, sans clé (null), l'abonnement du propriétaire. */
-export async function generateClipMeta(apiKey: string | null, clip: { title: string; seconds: number; transcript: string }, language: string): Promise<MetaResult> {
-  const prompt = `Langue demandée : ${language}\nTitre de travail : ${clip.title}\nDurée : ${Math.round(clip.seconds)} secondes\n\nCe qui est dit dans le clip :\n${clip.transcript || "(aucune parole détectée)"}`;
+type Answer = { data: unknown; model: string; inputTokens: number; outputTokens: number } | { error: string; model?: string; inputTokens?: number; outputTokens?: number };
+
+/** Un appel à Claude avec sortie JSON imposée, par la clé de l'utilisateur ou, sans clé (null), l'abonnement du propriétaire. */
+async function askClaude(apiKey: string | null, system: string, prompt: string, schema: object): Promise<Answer> {
   if (apiKey === null) {
-    const answer = await claudeCli(META_PROMPT, prompt, META_SCHEMA);
+    const answer = await claudeCli(system, prompt, schema);
     const usage = { model: CLAUDE_MODEL, inputTokens: answer.inputTokens, outputTokens: answer.outputTokens };
-    if (answer.error) return { error: answer.error, ...usage };
-    try {
-      return { meta: tidyMeta(answer.data as RawMeta, language), ...usage };
-    } catch {
-      return { error: "Claude n'a pas pu écrire les textes de ce clip.", ...usage };
-    }
+    return answer.error ? { error: answer.error, ...usage } : { data: answer.data, ...usage };
   }
   let response;
   try {
@@ -123,9 +119,9 @@ export async function generateClipMeta(apiKey: string | null, clip: { title: str
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default", // si le modèle décline, l'API bascule seule sur un autre
-      system: META_PROMPT,
+      system,
       messages: [{ role: "user", content: prompt }],
-      output_config: { effort: "medium", format: { type: "json_schema", schema: META_SCHEMA } },
+      output_config: { effort: "medium", format: { type: "json_schema", schema: schema as Record<string, unknown> } },
     });
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) return { error: "Clé Claude refusée par Anthropic. Remplace-la dans Compte." };
@@ -133,7 +129,6 @@ export async function generateClipMeta(apiKey: string | null, clip: { title: str
     if (e instanceof Anthropic.APIError) return { error: `Anthropic a refusé la requête : ${e.message}`.slice(0, 300) };
     return { error: "Impossible de joindre Anthropic. Réessaie dans un instant." };
   }
-
   const usage = {
     model: response.model,
     inputTokens: response.usage.input_tokens + (response.usage.cache_creation_input_tokens ?? 0) + (response.usage.cache_read_input_tokens ?? 0),
@@ -141,10 +136,49 @@ export async function generateClipMeta(apiKey: string | null, clip: { title: str
   };
   const text = response.content.find((b) => b.type === "text");
   if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens" || !text || text.type !== "text")
-    return { error: "Claude n'a pas pu écrire les textes de ce clip.", ...usage };
+    return { error: "Claude n'a pas pu répondre à cette demande.", ...usage };
   try {
-    return { meta: tidyMeta(JSON.parse(text.text) as RawMeta, language), ...usage };
+    return { data: JSON.parse(text.text), ...usage };
   } catch {
     return { error: "Réponse de Claude illisible. Réessaie.", ...usage };
   }
+}
+
+/** Demande à Claude les titres, descriptions, hashtags et le score d'un clip, avec la clé de l'utilisateur ou, sans clé (null), l'abonnement du propriétaire. */
+export async function generateClipMeta(apiKey: string | null, clip: { title: string; seconds: number; transcript: string }, language: string): Promise<MetaResult> {
+  const prompt = `Langue demandée : ${language}\nTitre de travail : ${clip.title}\nDurée : ${Math.round(clip.seconds)} secondes\n\nCe qui est dit dans le clip :\n${clip.transcript || "(aucune parole détectée)"}`;
+  const answer = await askClaude(apiKey, META_PROMPT, prompt, META_SCHEMA);
+  if ("error" in answer) return answer;
+  try {
+    return { ...answer, meta: tidyMeta(answer.data as RawMeta, language) };
+  } catch {
+    return { error: "Claude n'a pas pu écrire les textes de ce clip.", model: answer.model, inputTokens: answer.inputTokens, outputTokens: answer.outputTokens };
+  }
+}
+
+const HOOKS_PROMPT = `Tu écris l'accroche affichée à l'écran pendant les premières secondes d'un clip vidéo court (TikTok, Reels, Shorts).
+
+Tu reçois le titre de travail du clip et ce qui y est dit. Propose 4 accroches différentes, dans la langue demandée :
+- 40 caractères au plus chacune, lisibles en une seconde ;
+- chacune un angle différent : curiosité, émotion, question, promesse ;
+- fidèles au contenu : pas de promesse que le clip ne tient pas, pas de majuscules abusives, pas d'émoji.`;
+
+const HOOKS_SCHEMA = {
+  type: "object",
+  properties: { hooks: { type: "array", items: { type: "string" } } },
+  required: ["hooks"],
+  additionalProperties: false,
+};
+
+export type HooksResult = { hooks: string[]; model: string; inputTokens: number; outputTokens: number } | { error: string; model?: string; inputTokens?: number; outputTokens?: number };
+
+/** Plusieurs accroches pour un même clip, à choisir dans l'éditeur. */
+export async function generateHooks(apiKey: string | null, clip: { title: string; transcript: string }, language: string): Promise<HooksResult> {
+  const prompt = `Langue demandée : ${language}\nTitre de travail : ${clip.title || "(aucun)"}\n\nCe qui est dit dans le clip :\n${clip.transcript || "(aucune parole détectée)"}`;
+  const answer = await askClaude(apiKey, HOOKS_PROMPT, prompt, HOOKS_SCHEMA);
+  if ("error" in answer) return answer;
+  const raw = (answer.data as { hooks?: unknown }).hooks;
+  const hooks = (Array.isArray(raw) ? raw : []).map((h) => String(h).replace(/\s+/g, " ").trim().slice(0, 80)).filter(Boolean).slice(0, 4);
+  if (hooks.length === 0) return { error: "Claude n'a proposé aucune accroche.", model: answer.model, inputTokens: answer.inputTokens, outputTokens: answer.outputTokens };
+  return { hooks, model: answer.model, inputTokens: answer.inputTokens, outputTokens: answer.outputTokens };
 }
