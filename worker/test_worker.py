@@ -347,6 +347,32 @@ class DetectTest(unittest.TestCase):
 
 
 class PublishTest(unittest.TestCase):
+    def test_tiktok_non_valide_passe_en_prive(self):
+        import tempfile
+
+        import publish
+        from unittest import mock
+        calls = []
+
+        def call(token, path, body=None):
+            calls.append((path, (body or {}).get("post_info", {}).get("privacy_level")))
+            if path.endswith("creator_info/query/"):
+                return {"creator_username": "moi", "privacy_level_options": ["PUBLIC_TO_EVERYONE", "SELF_ONLY"]}
+            if path.endswith("video/init/") and calls[-1][1] != "SELF_ONLY":
+                raise publish.Refused(publish.TIKTOK_ERRORS["unaudited_client_can_only_post_to_private_accounts"])
+            if path.endswith("video/init/"):
+                return {"upload_url": "https://u", "publish_id": "p"}
+            return {"status": "PUBLISH_COMPLETE", "publicaly_available_post_id": [1]}
+
+        with tempfile.TemporaryDirectory() as d:
+            video = Path(d) / "v.mp4"
+            video.write_bytes(b"x" * 10)
+            with mock.patch.object(publish, "tiktok_call", call), mock.patch.object(publish.requests, "put", return_value=mock.Mock(status_code=201)):
+                status, url, note, _ = publish.tiktok("t", video, "légende", False)
+        self.assertEqual([c[1] for c in calls if c[0].endswith("video/init/")], ["PUBLIC_TO_EVERYONE", "SELF_ONLY"])
+        self.assertEqual(status, "published")
+        self.assertIn("privé", note)
+
     def test_morceaux_tiktok(self):
         self.assertEqual(tiktok_chunks(3 * MB), (3 * MB, 1))  # petit fichier : un seul envoi
         self.assertEqual(tiktok_chunks(64 * MB), (64 * MB, 1))
@@ -372,6 +398,8 @@ class PublishTest(unittest.TestCase):
 
 
     def test_x(self):
+        import tempfile
+
         import tempfile
 
         import publish

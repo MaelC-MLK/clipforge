@@ -162,7 +162,15 @@ def tiktok(token: str, file: Path, caption: str, draft: bool, cover_ms: int | No
         privacy = "PUBLIC_TO_EVERYONE" if "PUBLIC_TO_EVERYONE" in options else options[0]
         if privacy != "PUBLIC_TO_EVERYONE":
             note = "Publié en visibilité restreinte : TikTok n'autorise pas le mode public pour ce compte ou cette application."
-        start = tiktok_call(token, "/v2/post/publish/video/init/", {"post_info": {"title": caption[:2200], "privacy_level": privacy, **({"video_cover_timestamp_ms": cover_ms} if cover_ms is not None else {})}, "source_info": source})
+        info = {"title": caption[:2200], **({"video_cover_timestamp_ms": cover_ms} if cover_ms is not None else {})}
+        try:
+            start = tiktok_call(token, "/v2/post/publish/video/init/", {"post_info": {**info, "privacy_level": privacy}, "source_info": source})
+        except Refused as e:
+            # Application pas encore validée par TikTok : seule la visibilité « moi seul » est acceptée.
+            if str(e) != TIKTOK_ERRORS["unaudited_client_can_only_post_to_private_accounts"] or privacy == "SELF_ONLY":
+                raise
+            note = "Publié en privé (visible par toi seul) : l'application n'est pas encore validée par TikTok."
+            start = tiktok_call(token, "/v2/post/publish/video/init/", {"post_info": {**info, "privacy_level": "SELF_ONLY"}, "source_info": source})
 
     with file.open("rb") as f:
         for i in range(count):
