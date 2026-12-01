@@ -325,15 +325,25 @@ export function UploadForm() {
   const [percent, setPercent] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [current, setCurrent] = useState("");
 
-  async function upload(file: File) {
+  // Un fichier après l'autre : un échec n'arrête pas les suivants.
+  async function upload(files: File[]) {
     setError("");
     setDone(false);
-    setPercent(0);
-    const result = await uploadVideo(file, false, setPercent);
+    const errors: string[] = [];
+    let ok = 0;
+    for (const [i, file] of files.entries()) {
+      setCurrent(files.length > 1 ? `${file.name} (${i + 1}/${files.length})` : "");
+      setPercent(0);
+      const result = await uploadVideo(file, false, setPercent);
+      if ("error" in result) errors.push(files.length > 1 ? `${file.name} : ${result.error}` : result.error);
+      else ok++;
+    }
     setPercent(null);
-    if ("error" in result) return setError(result.error);
-    setDone(true);
+    setCurrent("");
+    setError(errors.join("\n"));
+    setDone(ok > 0);
     if (input.current) input.current.value = "";
   }
 
@@ -347,15 +357,22 @@ export function UploadForm() {
         ref={input}
         type="file"
         accept={VIDEO_EXT.join(",")}
+        multiple
         disabled={percent !== null}
-        onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
+        onChange={(e) => e.target.files?.length && upload([...e.target.files])}
         className="block w-full text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-slate-900/10 file:px-3 file:py-2 file:text-slate-800 hover:file:bg-slate-900/15"
       />
-      <p className="text-xs text-slate-500">Formats : {VIDEO_EXT.join(", ")}. Les gros fichiers sont envoyés par morceaux.</p>
-      {percent !== null && <p className="text-sm text-violet-600">Envoi… {percent} %</p>}
+      <p className="text-xs text-slate-500">
+        Formats : {VIDEO_EXT.join(", ")}. Tu peux choisir plusieurs fichiers à la fois. Les gros fichiers sont envoyés par morceaux.
+      </p>
+      {percent !== null && (
+        <p className="text-sm text-violet-600">
+          Envoi{current && ` de ${current}`}… {percent} %
+        </p>
+      )}
       {done && <Imported />}
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="whitespace-pre-line text-sm text-red-600">
           {error}
         </p>
       )}
