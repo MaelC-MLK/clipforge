@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { caption, type ClipMeta, PROVIDERS, type Provider } from "@/lib/publish";
+import type { Creator } from "@/lib/tiktok";
 import { generateMeta, schedulePublications } from "../../../../actions";
+import { NO_CHOICE, TikTokDeclaration, TikTokSettings, tiktokBlocker } from "./tiktok";
 
 const LANGUAGES = ["français", "English", "español", "Deutsch", "italiano", "português"];
 
@@ -23,6 +25,8 @@ export function PublishForm(props: {
   accounts: { id: string; provider: Provider; name: string }[];
   music: string | null; // musique reconnue par la plateforme d'origine
   review: string | null; // validation par un client
+  seconds: number; // durée du clip
+  creators: (Creator | { accountId: string; error: string })[]; // comptes TikTok, lus en direct
 }) {
   const [meta, setMeta] = useState(props.initialMeta);
   const [language, setLanguage] = useState(props.initialMeta?.language ?? LANGUAGES[0]);
@@ -37,6 +41,7 @@ export function PublishForm(props: {
   const [selected, setSelected] = useState<string[]>([]);
   const [sound, setSound] = useState("");
   const [kids, setKids] = useState(false);
+  const [tiktok, setTiktok] = useState(NO_CHOICE);
   // Calculée au montage seulement : pas d'heure différente entre le serveur et le navigateur.
   const [when, setWhen] = useState(() => {
     const asked = props.initialWhen ? new Date(props.initialWhen) : null;
@@ -46,6 +51,9 @@ export function PublishForm(props: {
   const [pending, setPending] = useState("");
 
   const chosen = (p: Provider) => props.accounts.some((a) => a.provider === p && selected.includes(a.id));
+  const draft = sound.trim() !== "";
+  const creators = props.creators.filter((c) => selected.includes(c.accountId));
+  const blocker = chosen("tiktok") ? tiktokBlocker(creators, props.seconds, tiktok, draft) : null;
   const field = (key: keyof typeof texts, label: string, rows: number, max: number) => (
     <div>
       <label className="label" htmlFor={key}>
@@ -161,6 +169,7 @@ export function PublishForm(props: {
             </p>
           </div>
         )}
+        {chosen("tiktok") && <TikTokSettings creators={creators} seconds={props.seconds} draft={draft} value={tiktok} onChange={setTiktok} />}
         {chosen("tiktok") && (
           <div>
             <label className="label" htmlFor="sound">
@@ -219,13 +228,15 @@ export function PublishForm(props: {
             )}
           </p>
         )}
+        {blocker && <p className="text-sm text-amber-600">{blocker}</p>}
+        {chosen("tiktok") && !draft && <TikTokDeclaration branded={tiktok.brandedContent} />}
         <button
           className="btn"
-          disabled={pending !== "" || selected.length === 0 || !when}
+          disabled={pending !== "" || selected.length === 0 || !when || blocker !== null}
           onClick={async () => {
             setPending("schedule");
             setMessage(
-              await schedulePublications({ clipId: props.clipId, accountIds: selected, when: new Date(when).toISOString(), texts, tiktokSound: sound, madeForKids: kids }),
+              await schedulePublications({ clipId: props.clipId, accountIds: selected, when: new Date(when).toISOString(), texts, tiktokSound: sound, madeForKids: kids, tiktok }),
             );
             setPending("");
           }}

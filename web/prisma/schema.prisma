@@ -213,6 +213,7 @@ model Publication {
   description String // légende (TikTok, Instagram) ou description (YouTube), hashtags compris
   madeForKids Boolean   @default(false) // YouTube : vidéo déclarée « conçue pour les enfants »
   tiktokSound String    @default("") // nom du son à ajouter à la main : la vidéo part alors en brouillon TikTok
+  tiktok      Json? // réglages TikTok choisis par l'utilisateur (visibilité, interactions, contenu commercial) ; absents : envoi en brouillon
   postUrl     String?
   externalId  String? // identifiant du post chez le réseau, pour relire ses statistiques
   views       Int?

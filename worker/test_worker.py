@@ -352,10 +352,11 @@ class PublishTest(unittest.TestCase):
 
         import publish
         from unittest import mock
-        calls = []
+        calls, infos = [], []
 
         def call(token, path, body=None):
             calls.append((path, (body or {}).get("post_info", {}).get("privacy_level")))
+            infos.append((body or {}).get("post_info"))
             if path.endswith("creator_info/query/"):
                 return {"creator_username": "moi", "privacy_level_options": ["PUBLIC_TO_EVERYONE", "SELF_ONLY"]}
             if path.endswith("video/init/") and calls[-1][1] != "SELF_ONLY":
@@ -368,10 +369,13 @@ class PublishTest(unittest.TestCase):
             video = Path(d) / "v.mp4"
             video.write_bytes(b"x" * 10)
             with mock.patch.object(publish, "tiktok_call", call), mock.patch.object(publish.requests, "put", return_value=mock.Mock(status_code=201)):
-                status, url, note, _ = publish.tiktok("t", video, "légende", False)
+                settings = {"privacy": "PUBLIC_TO_EVERYONE", "comment": True, "duet": False, "stitch": False, "brandOrganic": True, "brandedContent": False}
+                status, url, note, _ = publish.tiktok("t", video, "légende", False, settings=settings)
         self.assertEqual([c[1] for c in calls if c[0].endswith("video/init/")], ["PUBLIC_TO_EVERYONE", "SELF_ONLY"])
         self.assertEqual(status, "published")
         self.assertIn("privé", note)
+        sent = [i for i in infos if i][-1]  # réglages de l'utilisateur transmis à TikTok
+        self.assertEqual((sent["disable_comment"], sent["disable_duet"], sent["brand_organic_toggle"], sent["brand_content_toggle"]), (False, True, True, False))
 
     def test_morceaux_tiktok(self):
         self.assertEqual(tiktok_chunks(3 * MB), (3 * MB, 1))  # petit fichier : un seul envoi

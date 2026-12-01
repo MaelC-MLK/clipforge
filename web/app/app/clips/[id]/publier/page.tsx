@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { bestHours, type ClipMeta, isProvider } from "@/lib/publish";
+import { tiktokCreator } from "@/lib/tiktok-api";
 import { Cover } from "./cover";
 import { PublishForm } from "./form";
 import { Waiting } from "./waiting";
@@ -33,6 +34,8 @@ export default async function PublishPage({ params, searchParams }: { params: Pr
     db.publication.findMany({ where: { clipId: clip.id, status: { not: "failed" } }, select: { accountId: true, scheduledAt: true, status: true } }),
     db.publication.findMany({ where: { userId: user.id, status: "published", views: { not: null } }, select: { scheduledAt: true, views: true }, take: 500 }),
   ]);
+  // TikTok : nom, visibilités et interactions autorisées, lus en direct au moment de publier (règles de TikTok).
+  const creators = await Promise.all(accounts.filter((a) => a.provider === "tiktok").map(tiktokCreator));
 
   return (
     <div className="space-y-4">
@@ -51,6 +54,8 @@ export default async function PublishPage({ params, searchParams }: { params: Pr
           hours={bestHours(history.map((p) => ({ at: p.scheduledAt, views: p.views })))}
           music={clip.source.music}
           review={clip.review}
+          seconds={clip.end - clip.start}
+          creators={creators}
           accounts={accounts.flatMap((a) => (isProvider(a.provider) ? [{ id: a.id, provider: a.provider, name: a.name }] : []))}
         />
       </div>

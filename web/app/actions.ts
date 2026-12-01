@@ -21,6 +21,7 @@ import { MAX_CLIP_SECONDS } from "@/lib/upload";
 import { channelPage, MAX_WATCHES } from "@/lib/watch";
 import { isPushEndpoint, privateUrlError } from "@/lib/net";
 import { findReviewLink, REVIEW_DAYS } from "@/lib/review";
+import { cleanTikTokSettings } from "@/lib/tiktok";
 import { type Category, EVERY_HOURS, isNichePlatform, LANGUAGES, MAX_NICHES, NICHE_PLATFORMS, searchCategories, twitchConfigured } from "@/lib/niches";
 
 export type FormState = { error?: string; ok?: string };
@@ -382,6 +383,7 @@ export async function schedulePublications(input: {
   texts: { tiktok: string; instagram: string; youtubeTitle: string; youtubeDescription: string; x?: string };
   tiktokSound: string;
   madeForKids?: boolean;
+  tiktok?: unknown; // réglages TikTok de la page de publication ; absents (calendrier) : envoi en brouillon
 }): Promise<FormState> {
   const user = await requireUser();
   const clip = await db.clip.findFirst({ where: { id: String(input.clipId), userId: user.id, status: "rendered" } });
@@ -396,6 +398,9 @@ export async function schedulePublications(input: {
   const scheduledAt = asked.getTime() < Date.now() ? new Date() : asked;
   const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
   const sound = text(input.tiktokSound, 100);
+  // Publication directe TikTok : seulement avec les réglages choisis à la main par l'utilisateur.
+  const tiktok = input.tiktok === undefined || sound ? null : cleanTikTokSettings(input.tiktok);
+  if (typeof tiktok === "string" && accounts.some((a) => a.provider === "tiktok")) return { error: tiktok };
 
   for (const account of accounts) {
     if (!isProvider(account.provider)) continue;
@@ -429,13 +434,15 @@ export async function schedulePublications(input: {
               ? text(input.texts?.x, 280)
               : text(account.provider === "tiktok" ? input.texts?.tiktok : input.texts?.instagram, 2200),
         tiktokSound: account.provider === "tiktok" ? sound : "",
+        ...(account.provider === "tiktok" && tiktok && typeof tiktok !== "string" ? { tiktok } : {}),
         madeForKids: account.provider === "youtube" && input.madeForKids === true,
       },
     });
     // Le job attend dans la file jusqu'à `runAt` : c'est lui, la planification.
     await db.job.create({ data: { userId: user.id, clipId: clip.id, type: "publish", payload: { publicationId: publication.id }, runAt: scheduledAt } });
   }
-  return { ok: accounts.length > 1 ? `${accounts.length} publications planifiées.` : "Publication planifiée." };
+  const later = accounts.some((a) => a.provider === "tiktok") ? " Sur TikTok, la vidéo peut mettre quelques minutes à apparaître sur le profil après sa publication." : "";
+  return { ok: (accounts.length > 1 ? `${accounts.length} publications planifiées.` : "Publication planifiée.") + later };
 }
 
 export async function cancelPublication(id: string) {

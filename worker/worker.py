@@ -1021,7 +1021,9 @@ def publish(conn, job):
         result = networks.youtube(token, file, pub["title"], pub["description"], cover=DATA / pub["userId"] / "clips" / pub["clipId"] / "cover.jpg",
                                   kids=bool(pub["madeForKids"]))
     elif pub["provider"] == "tiktok":
-        result = networks.tiktok(token, file, pub["description"], draft=bool(pub["tiktokSound"].strip()), cover_ms=cover_ms)
+        # Sans réglages choisis par l'utilisateur (pilote, calendrier) : brouillon, il valide lui-même dans l'appli TikTok.
+        result = networks.tiktok(token, file, pub["description"], draft=bool(pub["tiktokSound"].strip()) or not pub["tiktok"],
+                                 cover_ms=cover_ms, settings=pub["tiktok"])
     elif pub["provider"] == "x":
         result = networks.x(token, file, pub["description"])
     else:

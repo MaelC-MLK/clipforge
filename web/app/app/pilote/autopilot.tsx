@@ -176,6 +176,12 @@ export function Autopilot(props: Props) {
               </label>
               <textarea id={`pilotText-${props.label}`} rows={2} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="@tachaine · lien en bio" className="input" />
               <p className="mt-1 text-xs text-slate-500">Les légendes viennent des textes proposés par Claude pour chaque clip, sinon de son titre.</p>
+              {accounts.some((a) => a.provider === "tiktok" && selected.includes(a.id)) && (
+                <p className="mt-1 text-xs text-slate-500">
+                  TikTok : chaque vidéo arrive en brouillon dans ta boîte de réception TikTok, tu la publies d&apos;un geste dans l&apos;appli (TikTok
+                  exige que tu choisisses toi-même la visibilité). 5 brouillons en attente au plus.
+                </p>
+              )}
             </div>
           </div>
 

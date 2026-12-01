@@ -146,9 +146,10 @@ def tiktok_call(token: str, path: str, body: dict | None = None) -> dict:
     return payload.get("data") or {}
 
 
-def tiktok(token: str, file: Path, caption: str, draft: bool, cover_ms: int | None = None):
+def tiktok(token: str, file: Path, caption: str, draft: bool, cover_ms: int | None = None, settings: dict | None = None):
     """Publication directe, ou envoi en brouillon dans la boîte de réception (l'utilisateur termine dans l'appli).
-    cover_ms : instant de l'image de couverture (publication directe seulement, le brouillon la laisse choisir dans l'appli)."""
+    cover_ms : instant de l'image de couverture (publication directe seulement, le brouillon la laisse choisir dans l'appli).
+    settings : réglages choisis sur la page de publication (privacy, comment, duet, stitch, brandOrganic, brandedContent)."""
     size = file.stat().st_size
     chunk, count = tiktok_chunks(size)
     source = {"source": "FILE_UPLOAD", "video_size": size, "chunk_size": chunk, "total_chunk_count": count}
@@ -159,16 +160,27 @@ def tiktok(token: str, file: Path, caption: str, draft: bool, cover_ms: int | No
         creator = tiktok_call(token, "/v2/post/publish/creator_info/query/")
         username = creator.get("creator_username")
         options = creator.get("privacy_level_options") or ["SELF_ONLY"]
-        privacy = "PUBLIC_TO_EVERYONE" if "PUBLIC_TO_EVERYONE" in options else options[0]
-        if privacy != "PUBLIC_TO_EVERYONE":
-            note = "Publié en visibilité restreinte : TikTok n'autorise pas le mode public pour ce compte ou cette application."
+        wanted = (settings or {}).get("privacy") or "PUBLIC_TO_EVERYONE"
+        privacy = wanted if wanted in options else options[0]
+        if privacy != wanted:
+            note = "Publié en visibilité restreinte : TikTok n'autorise pas la visibilité choisie pour ce compte."
         info = {"title": caption[:2200], **({"video_cover_timestamp_ms": cover_ms} if cover_ms is not None else {})}
+        if settings:
+            info.update({
+                "disable_comment": not settings.get("comment") or bool(creator.get("comment_disabled")),
+                "disable_duet": not settings.get("duet") or bool(creator.get("duet_disabled")),
+                "disable_stitch": not settings.get("stitch") or bool(creator.get("stitch_disabled")),
+                "brand_organic_toggle": bool(settings.get("brandOrganic")),
+                "brand_content_toggle": bool(settings.get("brandedContent")),
+            })
         try:
             start = tiktok_call(token, "/v2/post/publish/video/init/", {"post_info": {**info, "privacy_level": privacy}, "source_info": source})
         except Refused as e:
             # Application pas encore validée par TikTok : seule la visibilité « moi seul » est acceptée.
             if str(e) != TIKTOK_ERRORS["unaudited_client_can_only_post_to_private_accounts"] or privacy == "SELF_ONLY":
                 raise
+            if info.get("brand_content_toggle"):  # TikTok refuse un contenu de marque en privé
+                raise Refused("Un contenu de marque ne peut pas sortir en privé, et l'application n'est pas encore validée par TikTok.") from e
             note = "Publié en privé (visible par toi seul) : l'application n'est pas encore validée par TikTok."
             start = tiktok_call(token, "/v2/post/publish/video/init/", {"post_info": {**info, "privacy_level": "SELF_ONLY"}, "source_info": source})
 
