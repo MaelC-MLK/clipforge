@@ -17,7 +17,8 @@ const CONFIG = {
     token: ["oauth2.googleapis.com", "/token"],
     scope: "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly",
     // access_type=offline + prompt=consent : Google ne donne un jeton de renouvellement qu'à ces conditions.
-    extra: { access_type: "offline", prompt: "consent" },
+    // select_account : choix du compte Google à chaque fois, pour pouvoir en connecter un autre.
+    extra: { access_type: "offline", prompt: "consent select_account" },
   },
   tiktok: {
     id: process.env.TIKTOK_CLIENT_KEY,
@@ -26,7 +27,8 @@ const CONFIG = {
     authorize: ["www.tiktok.com", "/v2/auth/authorize/"],
     token: ["open.tiktokapis.com", "/v2/oauth/token/"],
     scope: "user.info.basic,video.publish,video.upload",
-    extra: {},
+    // Toujours afficher l'écran d'autorisation, même si ce compte a déjà autorisé Hooklip.
+    extra: { disable_auto_auth: "1" },
   },
   instagram: {
     id: process.env.INSTAGRAM_APP_ID,
