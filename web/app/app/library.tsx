@@ -126,26 +126,38 @@ export function Library({ initial, view, extra }: { initial: LibraryState; view:
               Vidéos <span className="text-sm font-normal text-slate-500">· {raw.length}</span>
             </h2>
             {raw.length === 0 && empty("Aucune source pour l'instant. Importe une longue vidéo depuis Importer.")}
-            <ul className="space-y-2">
+            <ul className="space-y-3">
               {raw.map((s) => (
-                <li key={s.id} className="card">
-                  <div className="flex flex-wrap items-center gap-3">
+                <li key={s.id} className="card space-y-3 !p-4 sm:!p-5">
+                  {/* Sur mobile : titre en haut, actions en dessous en boutons pleine largeur, faciles à toucher. */}
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-500/15 text-violet-600" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+                        <path d="M4 5h16v14H4zM10 9.5v5l4.5-2.5z" />
+                      </svg>
+                    </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{s.title}</p>
-                      <p className="text-xs text-slate-500">
-                        {s.kind} {formatDuration(s.duration) && `· ${formatDuration(s.duration)}`}
+                      <p className="line-clamp-2 font-semibold leading-snug">{s.title}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {s.kind === "upload" ? "Fichier importé" : s.kind} {formatDuration(s.duration) && `· ${formatDuration(s.duration)}`}
                         {s.sizeBytes > 0 && ` · ${(s.sizeBytes / 1024 ** 2).toFixed(0)} Mo`}
                       </p>
+                      <div className="mt-1.5">
+                        <Badge status={s.status} progress={s.progress} />
+                      </div>
                     </div>
-                    <Badge status={s.status} progress={s.progress} />
+                  </div>
+                  {(s.status === "downloading" || s.status === "analyzing") && <Bar progress={s.progress} />}
+                  {s.error && <p className="text-sm text-red-600">{s.error}</p>}
+                  <div className="flex flex-wrap gap-2 border-t border-slate-900/10 pt-3 [&>*]:flex-1 [&>*]:justify-center sm:[&>*]:flex-none">
                     {s.status === "purged" && (
-                      <Link href={`/app/sources/${s.id}`} className="btn-ghost">
+                      <Link href={`/app/sources/${s.id}`} className="btn-ghost !basis-full sm:!basis-auto">
                         Voir les clips
                       </Link>
                     )}
                     {s.status === "ready" && (
                       <>
-                        <Link href={`/app/sources/${s.id}`} className="btn">
+                        <Link href={`/app/sources/${s.id}`} className="btn !basis-full sm:!basis-auto">
                           Créer des clips
                         </Link>
                         {(s.duration ?? Infinity) <= MAX_CLIP_SECONDS && (
@@ -166,16 +178,14 @@ export function Library({ initial, view, extra }: { initial: LibraryState; view:
                       </>
                     )}
                     <button
-                      className="btn-ghost"
+                      className="btn-ghost text-red-600"
                       onClick={() => confirm(`Supprimer « ${s.title} », ses clips et ses fichiers ?`) && deleteSource(s.id)}
                     >
                       Supprimer
                     </button>
                   </div>
-                  {(s.status === "downloading" || s.status === "analyzing") && <Bar progress={s.progress} />}
-                  {s.error && <p className="mt-2 text-sm text-red-600">{s.error}</p>}
                   {playing === s.id && (
-                    <video className="mt-3 max-h-96 w-full rounded-xl bg-black" src={`/api/sources/${s.id}/video`} controls autoPlay />
+                    <video className="max-h-96 w-full rounded-xl bg-black" src={`/api/sources/${s.id}/video`} controls autoPlay />
                   )}
                 </li>
               ))}
