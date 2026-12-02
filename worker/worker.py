@@ -1019,7 +1019,7 @@ def publish(conn, job):
     cover_ms = round(pub["coverAt"] * 1000) if pub["coverAt"] is not None else None
     if pub["provider"] == "youtube":
         result = networks.youtube(token, file, pub["title"], pub["description"], cover=DATA / pub["userId"] / "clips" / pub["clipId"] / "cover.jpg",
-                                  kids=bool(pub["madeForKids"]))
+                                  kids=bool(pub["madeForKids"]), privacy=pub["youtubePrivacy"])
     elif pub["provider"] == "tiktok":
         # Sans réglages choisis par l'utilisateur (pilote, calendrier) : brouillon, il valide lui-même dans l'appli TikTok.
         result = networks.tiktok(token, file, pub["description"], draft=bool(pub["tiktokSound"].strip()) or not pub["tiktok"],

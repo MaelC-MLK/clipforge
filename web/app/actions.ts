@@ -383,6 +383,7 @@ export async function schedulePublications(input: {
   texts: { tiktok: string; instagram: string; youtubeTitle: string; youtubeDescription: string; x?: string };
   tiktokSound: string;
   madeForKids?: boolean;
+  youtubePrivacy?: string;
   tiktok?: unknown; // réglages TikTok de la page de publication ; absents (calendrier) : envoi en brouillon
 }): Promise<FormState> {
   const user = await requireUser();
@@ -436,6 +437,7 @@ export async function schedulePublications(input: {
         tiktokSound: account.provider === "tiktok" ? sound : "",
         ...(account.provider === "tiktok" && tiktok && typeof tiktok !== "string" ? { tiktok } : {}),
         madeForKids: account.provider === "youtube" && input.madeForKids === true,
+        youtubePrivacy: account.provider === "youtube" && ["unlisted", "private"].includes(String(input.youtubePrivacy)) ? String(input.youtubePrivacy) : "public",
       },
     });
     // Le job attend dans la file jusqu'à `runAt` : c'est lui, la planification.

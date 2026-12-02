@@ -72,7 +72,8 @@ def refresh(provider: str, access_token: str, refresh_token: str | None) -> tupl
     return data["access_token"], None, data.get("expires_in", 5184000)
 
 
-def youtube(token: str, file: Path, title: str, description: str, cover: Path | None = None, kids: bool = False):
+def youtube(token: str, file: Path, title: str, description: str, cover: Path | None = None, kids: bool = False,
+            privacy: str = "public"):
     """Envoi en deux temps : ouverture d'une session, puis le fichier. Une vidéo verticale courte devient un Short.
     `cover` : miniature choisie par l'utilisateur, envoyée ensuite ; son refus ne fait pas échouer la publication."""
     size = file.stat().st_size
@@ -83,7 +84,7 @@ def youtube(token: str, file: Path, title: str, description: str, cover: Path | 
         json={
             # Limites YouTube : titre de 100 caractères, description de 5 000 octets, ni < ni >.
             "snippet": {"title": clean(title)[:100] or "Clip", "description": clip_bytes(clean(description), 5000), "categoryId": "22"},
-            "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": kids},
+            "status": {"privacyStatus": privacy if privacy in ("unlisted", "private") else "public", "selfDeclaredMadeForKids": kids},
         },
     )
     if session.status_code == 403 and "quota" in session.text.lower():

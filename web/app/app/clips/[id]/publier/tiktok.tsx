@@ -12,6 +12,9 @@ export type TikTokChoice = {
   brandedContent: boolean;
 };
 
+/** Valeur de visibilité qui envoie la vidéo en brouillon dans la boîte de réception TikTok. */
+export const TIKTOK_DRAFT = "DRAFT";
+
 export const NO_CHOICE: TikTokChoice = { privacy: "", comment: false, duet: false, stitch: false, commercial: false, brandOrganic: false, brandedContent: false };
 
 type Problem = { accountId: string; error: string };
@@ -31,11 +34,11 @@ export function tiktokBlocker(creators: (Creator | Problem)[], seconds: number, 
 export function TikTokSettings(props: {
   creators: (Creator | Problem)[]; // comptes TikTok cochés
   seconds: number;
-  draft: boolean; // son à ajouter : envoi en brouillon, les réglages se font dans l'appli
   value: TikTokChoice;
   onChange: (v: TikTokChoice) => void;
 }) {
   const { creators, value, onChange } = props;
+  const draft = value.privacy === TIKTOK_DRAFT;
   const ok = creators.filter(isCreator);
   const options = Object.keys(PRIVACY_LABELS).filter((p) => ok.length > 0 && ok.every((c) => c.privacyOptions.includes(p)));
   const set = (patch: Partial<TikTokChoice>) => onChange({ ...value, ...patch });
@@ -50,8 +53,7 @@ export function TikTokSettings(props: {
   );
 
   return (
-    <div className="space-y-4 rounded-xl border border-slate-900/10 p-3">
-      <p className="font-medium">Publication TikTok</p>
+    <div className="space-y-4">
       {creators.map((c) =>
         isCreator(c) ? (
           <div key={c.accountId} className="flex items-center gap-2.5 text-sm">
@@ -78,27 +80,38 @@ export function TikTokSettings(props: {
         ),
       )}
 
-      {props.draft ? (
-        <p className="text-sm text-slate-500">Envoi en brouillon : tu choisiras la visibilité et les autres réglages dans l&apos;appli TikTok.</p>
-      ) : (
-        ok.length > 0 && (
+      {ok.length > 0 && (
+        <div>
+          <label className="label" htmlFor="tiktok-privacy">
+            Qui peut voir cette vidéo
+          </label>
+          <select
+            id="tiktok-privacy"
+            className="input"
+            value={value.privacy}
+            onChange={(e) => set(e.target.value === TIKTOK_DRAFT ? { ...NO_CHOICE, privacy: TIKTOK_DRAFT } : { privacy: e.target.value })}
+          >
+            <option value="" disabled>
+              Choisir…
+            </option>
+            {options.map((p) => (
+              <option key={p} value={p} disabled={p === "SELF_ONLY" && value.brandedContent}>
+                {PRIVACY_LABELS[p]}
+                {p === "SELF_ONLY" && value.brandedContent ? " (impossible pour un contenu de marque)" : ""}
+              </option>
+            ))}
+            <option value={TIKTOK_DRAFT}>Brouillon : je finis dans l&apos;appli TikTok</option>
+          </select>
+          {draft && (
+            <p className="mt-1 text-xs text-slate-500">
+              La vidéo arrive dans ta boîte de réception TikTok : tu choisis la visibilité, le son et les autres réglages dans l&apos;appli,
+              puis tu publies. 5 brouillons en attente au plus.
+            </p>
+          )}
+        </div>
+      )}
+      {!draft && ok.length > 0 && (
           <>
-            <div>
-              <label className="label" htmlFor="tiktok-privacy">
-                Qui peut voir cette vidéo
-              </label>
-              <select id="tiktok-privacy" className="input" value={value.privacy} onChange={(e) => set({ privacy: e.target.value })}>
-                <option value="" disabled>
-                  Choisir…
-                </option>
-                {options.map((p) => (
-                  <option key={p} value={p} disabled={p === "SELF_ONLY" && value.brandedContent}>
-                    {PRIVACY_LABELS[p]}
-                    {p === "SELF_ONLY" && value.brandedContent ? " (impossible pour un contenu de marque)" : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
 
             <fieldset>
               <legend className="label">Autoriser les utilisateurs à</legend>
@@ -152,7 +165,6 @@ export function TikTokSettings(props: {
               )}
             </fieldset>
           </>
-        )
       )}
     </div>
   );

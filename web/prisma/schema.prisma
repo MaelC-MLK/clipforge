@@ -212,6 +212,7 @@ model Publication {
   title       String // titre YouTube ; vide pour les autres réseaux
   description String // légende (TikTok, Instagram) ou description (YouTube), hashtags compris
   madeForKids Boolean   @default(false) // YouTube : vidéo déclarée « conçue pour les enfants »
+  youtubePrivacy String @default("public") // YouTube : public | unlisted | private
   tiktokSound String    @default("") // nom du son à ajouter à la main : la vidéo part alors en brouillon TikTok
   tiktok      Json? // réglages TikTok choisis par l'utilisateur (visibilité, interactions, contenu commercial) ; absents : envoi en brouillon
   postUrl     String?

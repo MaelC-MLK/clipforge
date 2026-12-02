@@ -377,6 +377,20 @@ class PublishTest(unittest.TestCase):
         sent = [i for i in infos if i][-1]  # réglages de l'utilisateur transmis à TikTok
         self.assertEqual((sent["disable_comment"], sent["disable_duet"], sent["brand_organic_toggle"], sent["brand_content_toggle"]), (False, True, True, False))
 
+    def test_youtube_visibilite_choisie(self):
+        import tempfile
+
+        import publish
+        with tempfile.TemporaryDirectory() as d:
+            video = Path(d) / "v.mp4"
+            video.write_bytes(b"x")
+            for asked, sent in [("unlisted", "unlisted"), ("private", "private"), ("bizarre", "public")]:
+                # Le réseau refuse dès l'ouverture de session : seul le corps envoyé compte ici.
+                with mock.patch.object(publish.requests, "post", return_value=mock.Mock(status_code=403, text="quota")) as post:
+                    with self.assertRaises(publish.Refused):
+                        publish.youtube("t", video, "Titre", "", privacy=asked)
+                self.assertEqual(post.call_args.kwargs["json"]["status"]["privacyStatus"], sent)
+
     def test_morceaux_tiktok(self):
         self.assertEqual(tiktok_chunks(3 * MB), (3 * MB, 1))  # petit fichier : un seul envoi
         self.assertEqual(tiktok_chunks(64 * MB), (64 * MB, 1))
