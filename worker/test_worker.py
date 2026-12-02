@@ -646,5 +646,13 @@ class MontageTest(unittest.TestCase):
         self.assertIsNone(worker.source_music({"title": "Vlog"}))
 
 
+class CheckTest(unittest.TestCase):
+    def test_jeton_revoque_demande_de_reconnecter(self):
+        import publish
+        response = mock.Mock(status_code=400, text='{"error": "invalid_grant"}')
+        with self.assertRaisesRegex(publish.Refused, "Reconnecte ce compte"):
+            publish.check(response, "Google")
+
+
 if __name__ == "__main__":
     unittest.main()

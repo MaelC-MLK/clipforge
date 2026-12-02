@@ -35,7 +35,8 @@ def check(response: requests.Response, network: str) -> requests.Response:
     """Trie les réponses : 5xx et 429 se réessaient, les autres erreurs sont définitives."""
     if response.status_code >= 500 or response.status_code == 429:
         raise RuntimeError(f"{network} est indisponible ou limite le débit ({response.status_code}). Nouvelle tentative plus tard.")
-    if response.status_code == 401:
+    # invalid_grant : jeton de renouvellement révoqué ou expiré (Google le coupe après 7 jours en mode test).
+    if response.status_code == 401 or "invalid_grant" in response.text:
         raise Refused(f"{network} ne reconnaît plus l'autorisation. Reconnecte ce compte dans Réseaux.")
     if response.status_code >= 400:
         raise Refused(f"{network} a refusé la publication ({response.status_code}) : {response.text[:300]}")
