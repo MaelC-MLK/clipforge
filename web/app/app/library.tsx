@@ -149,7 +149,7 @@ export function Library({ initial, view, extra }: { initial: LibraryState; view:
                   </div>
                   {(s.status === "downloading" || s.status === "analyzing") && <Bar progress={s.progress} />}
                   {s.error && <p className="text-sm text-red-600">{s.error}</p>}
-                  <div className="flex flex-wrap gap-2 border-t border-slate-900/10 pt-3 [&>*]:flex-1 [&>*]:justify-center sm:[&>*]:flex-none">
+                  <div className="flex flex-wrap gap-2 border-t border-slate-900/10 pt-3 [&>*]:flex-1 [&>*]:justify-center [&>*]:whitespace-nowrap sm:[&>*]:flex-none">
                     {s.status === "purged" && (
                       <Link href={`/app/sources/${s.id}`} className="btn-ghost !basis-full sm:!basis-auto">
                         Voir les clips
